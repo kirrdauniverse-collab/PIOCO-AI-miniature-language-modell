@@ -278,3 +278,46 @@ Teljes lánc zöld: epites → csomaggen → szimfuttatas → pgen → pfuttatas
   Ha ott sem jön válasz: a hiba a v0.6.4 motorban van (v066: z88dk
   újraépítés SP-kezeléssel + gondolkodás-jelzővel). Ha ott jön: a
   v065 shell-lánc a gyanús.
+
+## v065.4 + Z80-szintu nyomozas lezarasa (a valasz-hiany ket gyokere)
+
+A v065.4-es kasszetan a max_new byte-patch van (a v065.3-as
+"azonnali visszateres you>-ra" tunet elsodleges oka), DE a valaszadas
+meg mindig nem mukodik — es most mar tudjuk, hogy miert.
+
+### 1. Gyoker 1: max_new = 0 (JAVITVA)
+
+A `ports/zx81/app16.c` ZX81-port SOH NEM hivja meg a `rt_chat_init()`-et
+(a PC-port hivja). Ezert a `chat.max_new` 0 maradt, es a generalo ciklus
+egyszer sem futott le: azonnali, ures, crash-mentes visszateres.
+Byte-patch: az img+0x2DF0 tenylegesen lefuto max_new-fetch kodjat
+`LD DE,$0048` (72) + 7xNOP cserere; banner "tinyllm v0.6.4" -> "v0.6.5".
+Eszkoz: `tools/motorfix.py`, integralt a `tools/rtlbuild.py`-ba.
+Eredmeny: v065.4 kasszeta (17 blokk, t81verify OK, md5 bdaad407).
+
+### 2. Gyoker 2: a szallitott binaris generalo kodja serult (IGAZOLT)
+
+Z80-szintu validacio a romsim magjanak javitasaval es differencialis
+teszttel:
+
+- **romsim mag 5 hibanak javitasa** (`eszkozok/romsim.py`): CB-utanasos
+  SRA/SLL felcsereles, BIT/RES/SET dispatch elcsuszas (reg es (HL),
+  tovabba DD/FD CB is), INC/DEC P/V forditva, SBC HL,rr P/V. A torture
+  teszt 26/26 zold.
+- **Harness v2** (a chat+model structok a valodi cimeken, $5874 / $583C,
+  pointeres rt_model layout): a generalas 17935 lepes utan PC=0x0000-en
+  keresztul szalad (SP=0x7E40).
+- **SP-kovetes:** a 0x63D3-as matmul-fuggveny kialso ciklusteste
+  ITERACIONKENT 8 bajttal melyebben hagyja a vermet; a masodik
+  iteracio garbage hatart olvas; az epilogus RET-je 0x0000-et huz fel.
+- **Differencialis teszt a PyPI `z80` referencia-emulatorral:** az
+  UGYANAZ a setup az UGYANOTT bukik (PC=0x0000, SP=0x7E40, ~17k lepes)
+  -> a szimulator jo, a SZALLITOTT `rtchat16.bin` generalasi utvonala
+  valoban hibas (valoszinuleg z88dk forras/compiler konvencio-mismatch
+  a regi buildben; a build16kban ket kulonbozou meretu rtchat16 is van).
+- **Kovetkeztetes:** a max_new patch onmagaban NEM teszi mukodoke a
+  motort. A tenyleges javitas a motor UJRAEPITese z88dk-val (a v066
+  LD SP, RAMTOP plan elefeltetele is ez).
+- **Forras-szintu javitas a rebuildhez:** app16.c-be bekerult a
+  `chat.greedy = 0; chat.max_new = 72;` inicializalas (state_apply/
+  state_default utan) — a max_new gyoker forras-szintu foltja.

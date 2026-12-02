@@ -198,14 +198,14 @@ class Z80:
     def inc8(self, v):
         r = (v + 1) & 0xFF
         self.F = (self.F & FC) | (r & (FS | F5 | F3)) | (FZ if r == 0 else 0) | \
-                 (FPV if (r & 0x80) == (v & 0x80) else 0) | \
+                 (FPV if v == 0x7F else 0) | \
                  (FH if (v & 0x0F) == 0x0F else 0)
         return r
 
     def dec8(self, v):
         r = (v - 1) & 0xFF
         self.F = (self.F & FC) | (r & (FS | F5 | F3)) | (FZ if r == 0 else 0) | \
-                 (FPV if (r & 0x80) != (v & 0x80) else 0) | \
+                 (FPV if v == 0x80 else 0) | \
                  (FH if (v & 0x0F) == 0 else 0) | FN
         return r
 
@@ -377,14 +377,15 @@ class Z80:
         raise Halt(f"nem dekódolható opcode {op:02X} @0x{pc0:04X}")
 
     # --- CB ---
+    # kind (opcode y): 0 RLC, 1 RRC, 2 RL, 3 RR, 4 SLA, 5 SRA, 6 SLL, 7 SRL
     def rot(self, kind, v):
         if kind == 0: c = v >> 7; v = ((v << 1) | c) & 0xFF            # RLC
         elif kind == 1: c = v & 1; v = (v >> 1) | (c << 7)             # RRC
         elif kind == 2: c = v >> 7; v = ((v << 1) | (1 if self.F & FC else 0)) & 0xFF  # RL
         elif kind == 3: c = v & 1; v = (v >> 1) | ((1 if self.F & FC else 0) << 7)    # RR
         elif kind == 4: c = v >> 7; v = (v << 1) & 0xFF                # SLA
-        elif kind == 5: c = v >> 7; v = ((v << 1) | 1) & 0xFF          # SLL
-        elif kind == 6: c = v & 1; v = (v >> 1) | (v & 0x80)           # SRA
+        elif kind == 5: c = v & 1; v = (v >> 1) | (v & 0x80)           # SRA
+        elif kind == 6: c = v >> 7; v = ((v << 1) | 1) & 0xFF          # SLL (dokumentálatlan)
         else: c = v & 1; v = v >> 1                                    # SRL
         self.F = (v & (FS | FZ | F5 | F3)) | (FC if c else 0)
         return v
@@ -395,23 +396,23 @@ class Z80:
         v = self.rd(self.HL) if r == 6 else self.r8(r)
         if r == 6: self.t += 3
         kind = sub >> 6
-        if kind < 2:                                 # forgatás/eltolás
-            v = self.rot(sub & 7 if kind == 0 else (sub & 7) + 8, v) if False else self.rot(sub & 0x07 if kind == 0 else (sub & 0x0F), v)
+        y = (sub >> 3) & 7                          # művelet-kód a rot-családban
+        if kind == 0:                               # RLC/RRC/RL/RR/SLA/SRA/SLL/SRL b,r
+            v = self.rot(y, v)
             if r == 6: self.wr(self.HL, v)
             else: self.w8(r, v)
-        elif kind == 2:                              # BIT b,r
-            b = (sub >> 3) & 7
-            res = (v >> b) & 1
+        elif kind == 1:                             # BIT b,r — nem ír regisztert!
+            res = (v >> y) & 1
             if r == 6:
                 self.F = (self.F & FC) | FH | (0 if res else FZ)
             else:
-                self.F = (self.F & FC) | FH | (0 if res else FZ) | (((v << b) & 0x80) >> 5 & F3) | (((v << b) & 0x2000) >> 10 & F5)
-        elif kind == 3:                              # RES b,r
-            v &= ~(1 << ((sub >> 3) & 7))
+                self.F = (self.F & FC) | FH | (0 if res else FZ) | (((v << y) & 0x80) >> 5 & F3) | (((v << y) & 0x2000) >> 10 & F5)
+        elif kind == 2:                             # RES b,r
+            v &= ~(1 << y)
             if r == 6: self.wr(self.HL, v)
             else: self.w8(r, v)
-        else:                                        # SET b,r
-            v |= 1 << ((sub >> 3) & 7)
+        else:                                       # SET b,r
+            v |= 1 << y
             if r == 6: self.wr(self.HL, v)
             else: self.w8(r, v)
 
@@ -431,8 +432,8 @@ class Z80:
         if sub in (0x42, 0x52, 0x62, 0x72):          # SBC HL,dd
             a = self.dd((sub >> 4) & 3); c = 1 if self.F & FC else 0
             r = self.HL - a - c
-            self.F = (FC if self.HL < a + c else 0) | (FZ if (r & 0xFFFF) == 0 else 0) | \
-                     (FS if r & 0x8000 else 0) | (FPV if (self.HL ^ a ^ r) & 0x8000 else 0) | \
+            self.F = (FC if r < 0 else 0) | (FZ if (r & 0xFFFF) == 0 else 0) | \
+                     (FS if r & 0x8000 else 0) | (FPV if ((self.HL ^ a) & (self.HL ^ r)) & 0x8000 else 0) | \
                      (FH if (self.HL ^ a ^ r) & 0x1000 else 0) | FN | ((r >> 8) & (F5 | F3))
             self.HL = r & 0xFFFF; self.t += 7; return
         if sub in (0x4A, 0x5A, 0x6A, 0x7A):          # ADC HL,dd
@@ -564,21 +565,21 @@ class Z80:
         if op == 0xE3:
             v = self.rd16(self.SP); self.wr16(self.SP, xy); setxy(v); self.t += 15; return
         if op == 0xE9: self.PC = xy; return
-        if op == 0xCB:
+        if op == 0xCB:                              # DD/FD CB d,op — diszplacement után
             d = self.fetchs(); sub = self.fetch()
             a = (xy + d) & 0xFFFF
             v = self.rd(a)
             kind = sub >> 6
-            if kind < 2:
-                self.wr(a, self.rot(sub & 0x07, v))
-            elif kind == 2:
-                b = (sub >> 3) & 7
-                res = (v >> b) & 1
+            y = (sub >> 3) & 7
+            if kind == 0:
+                self.wr(a, self.rot(y, v))
+            elif kind == 1:                          # BIT b,(XY+d)
+                res = (v >> y) & 1
                 self.F = (self.F & FC) | FH | (0 if res else FZ)
-            elif kind == 3:
-                self.wr(a, v | (1 << ((sub >> 3) & 7)))
-            else:
-                self.wr(a, v & ~(1 << ((sub >> 3) & 7)))
+            elif kind == 2:                          # RES b,(XY+d)
+                self.wr(a, v & ~(1 << y))
+            else:                                    # SET b,(XY+d)
+                self.wr(a, v | (1 << y))
             self.t += 19; return
         if op in (0x34, 0x35):
             d = self.fetchs(); a = (xy + d) & 0xFFFF

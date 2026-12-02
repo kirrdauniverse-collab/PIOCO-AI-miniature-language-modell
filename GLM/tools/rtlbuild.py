@@ -14,10 +14,17 @@ banner TINYLLM V0.6.4 + prompt OK, but NO answers. The shell now
 loads the boot first; the boot packs the profile and returns 1, then
 its own line 2 continues LOAD "RTBASE16" exactly like v064.
 
+v065.4: the motor byte-patch (tools/motorfix.py) runs after the tape is
+assembled: the shipped v0.6.4 motor never initialises chat.max_new (the
+ZX81 app16.c port omits rt_chat_init), so rt_chat_gen's generation loop
+ran with cap=0 and returned instantly with NO answer - the exact
+real-machine symptom. The patch forces cap=72 (the PC-side value) inside
+all 14 motor-carrying blocks and bumps the banner to tinyllm v0.6.5.
+
 Program (ZX81 char codes: space=0x00, letters=0x26+, digits=0x1C+, '-'=0x16,
 strings delimited by 0x0B; keywords PRINT=0xF5 INPUT=0xEE LOAD=0xEF):
     1 REM PICO AI GLM SHELL LOADER
-    2 PRINT "PICO AI V065-3 IS LOADING"
+    2 PRINT "PICO AI V065-4 IS LOADING"
     3 PRINT "MINIATURE AI MODEL FOR 16K"
     4 PRINT "IT THINKS AND WRITES ANSWERS"
     5 PRINT "13 TOPIC PACKS RIDE THE TAPE"
@@ -43,6 +50,7 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TOOLS)
 
 import t81build16 as tb          # verified helpers: sysvars/zx_name/...
+import motorfix                  # v065.4: the chat.max_new byte-patch
 
 REMB, PRINT_, INPUT_, LOADB = 0xEA, 0xF5, 0xEE, 0xEF
 NL, SPACE, QUOTE, HYPHEN = 0x76, 0x00, 0x0B, 0x16
@@ -87,7 +95,7 @@ def build_loader_lines():
         lines.append((bnum(len(lines) + 1), llen(body), body, bytes([NL])))
 
     add(bytes([REMB]) + zx_text("PICO AI GLM SHELL LOADER"))
-    add(bytes([PRINT_]) + zx_quoted("PICO AI V065-3 IS LOADING"))
+    add(bytes([PRINT_]) + zx_quoted("PICO AI V065-4 IS LOADING"))
     add(bytes([PRINT_]) + zx_quoted("MINIATURE AI MODEL FOR 16K"))
     add(bytes([PRINT_]) + zx_quoted("IT THINKS AND WRITES ANSWERS"))
     add(bytes([PRINT_]) + zx_quoted("13 TOPIC PACKS RIDE THE TAPE"))
@@ -177,13 +185,18 @@ def main():
             + tb.wrap_eo81("RTLOAD01", data)
             + tb.wrap_eo81("RTBOOT1M", bootdata)
             + base[4:])
-    out = os.path.join(out_dir, "GLM_v065_RT16_TOPICS.t81")
+    # v065.4: patch the chat.max_new bug inside every motor-carrying block
+    tape, fixed, _ = motorfix.patch_tape(tape)
+    out = os.path.join(out_dir, "GLM_v065_4_RT16_TOPICS.t81")
     open(out, "wb").write(tape)
+    # the v065 name keeps serving the fixed bytes for the old raw links
+    open(os.path.join(out_dir, "GLM_v065_RT16_TOPICS.t81"), "wb").write(tape)
     print(f"RTLOAD01: full image {len(img)} B "
           f"(prog {len(prog)} B @0x{PROG:04X}, RAMTOP guard 0x7FFD)")
     print("RTBOOT1M: mid-chain boot (NXTLIN 0x7B00 -> 0x407D)")
+    print(f"motorfix: {fixed} blokk (cap=72 + banner tinyllm v0.6.5)")
     print(f"{os.path.basename(out)}: {len(tape)} B "
-          f"(RTLOAD01 + RTBOOT1M + the 15 v064 blocks re-used verbatim)")
+          f"(RTLOAD01 + RTBOOT1M + the 15 v064 blocks, motor-patched)")
 
 
 if __name__ == "__main__":
