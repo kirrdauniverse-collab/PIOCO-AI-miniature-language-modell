@@ -135,7 +135,7 @@ static void logo_draw(void)
         say(logo[i]);
         say("\n");
     }
-    say("   retro-tinyllm 16k  v0.6.2\n");
+    say("   retro-tinyllm 16k  v0.6.6\n");
     say("==============================\n");
 }
 

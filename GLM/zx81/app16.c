@@ -654,6 +654,13 @@ int main(void)
         state_default();
     }
 
+    /* v0.6.6 FIX: state_apply() only restores hist/seed/temp from the
+     * save block and never touched max_new, so a restored session ran
+     * with max_new == 0 -> rt_chat_gen() returned instantly with an
+     * empty reply ("you>" right away). init here, after either path. */
+    chat.greedy = 0;
+    chat.max_new = 72;
+
     if (model_find() == 0) {
         say("no model! dfile=");
         say_int((int)(*(rt_u16 *)0x400C));
@@ -677,7 +684,7 @@ int main(void)
     ring_col = 0;
     ring_pos = 0;
 
-    say("tinyllm v0.6.2\n");
+    say("tinyllm v0.6.6\n");
     if (uname[0] != ' ')
         recall_print();
     else

@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""v066build.py - the v066 cassette: RTLOAD01 shell + RTBOOT1M + the
+14 blocks carrying the REBUILT engine (z88dk 2.5, app16.c source-fixed).
+
+Why a rebuild: the shipped v0.6.4 rtchat16.bin's generation path is
+corrupt (the matmul cycle leaks 8 stack bytes per iteration -> the
+epilogue RET pulls 0x0000; proven by SP-trace AND by an independent
+reference emulator run). The byte-patch (v065.4, chat.max_new=72) fixed
+only root cause 1 (app16.c never calls rt_chat_init). Root cause 2
+needed a rebuild from source - and the rebuild also lets app16.c carry
+the max_new fix at source level (chat.greedy/chat.max_new set in main).
+
+No motorfix here: the new binary is generated correctly (Z80 harness:
+n=72 chars, clean HALT, SP intact), so patching would corrupt it.
+
+Usage: v066build.py <rtchat16.bin> <boot16.bin> <out-dir>
+"""
+import os
+import sys
+
+TOOLS = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, TOOLS)
+
+import t81build16 as tb
+
+REMB, PRINT_, INPUT_, LOADB = 0xEA, 0xF5, 0xEE, 0xEF
+NL, SPACE, QUOTE, HYPHEN = 0x76, 0x00, 0x0B, 0x16
+
+
+def zx_text(s):
+    out = []
+    for ch in s:
+        if ch == " ":
+            out.append(SPACE)
+        elif "A" <= ch <= "Z":
+            out.append(0x26 + ord(ch) - 65)
+        elif "0" <= ch <= "9":
+            out.append(0x1C + int(ch))
+        elif ch == "-":
+            out.append(HYPHEN)
+        else:
+            raise ValueError(f"loader text: unsafe char {ch!r}")
+    return bytes(out)
+
+
+def zx_quoted(s):
+    return bytes([QUOTE]) + zx_text(s) + bytes([QUOTE])
+
+
+def bnum(n):
+    return bytes(((n >> 8) & 0xFF, n & 0xFF))
+
+
+def llen(body):
+    return bytes(((len(body) + 1) & 0xFF, ((len(body) + 1) >> 8) & 0xFF))
+
+
+def build_loader_lines():
+    lines = []
+
+    def add(body):
+        lines.append((bnum(len(lines) + 1), llen(body), body, bytes([NL])))
+
+    add(bytes([REMB]) + zx_text("PICO AI GLM SHELL LOADER"))
+    add(bytes([PRINT_]) + zx_quoted("PICO AI V066 IS LOADING"))
+    add(bytes([PRINT_]) + zx_quoted("MINIATURE AI MODEL FOR 16K"))
+    add(bytes([PRINT_]) + zx_quoted("IT THINKS AND WRITES ANSWERS"))
+    add(bytes([PRINT_]) + zx_quoted("13 TOPIC PACKS RIDE THE TAPE"))
+    add(bytes([PRINT_]) + zx_quoted("PRESS PLAY THEN PRESS ENTER"))
+    add(bytes([PRINT_]) + zx_quoted("LOADING IS SLOW - STAY CALM"))
+    add(bytes([INPUT_, 0x28]))
+    add(bytes([LOADB, QUOTE]) + tb.zx_name("RTBOOT1M") + bytes([QUOTE]))
+    prog = b"".join(h + l + b + n for h, l, b, n in lines) + bytes([NL])
+    return prog
+
+
+def boot_chain_payload(boot_bin):
+    """RTBOOT01 image (FULL) from the NEW boot16.bin, NXTLIN patched to
+    PROG for the mid-chain resume (same recipe as v065.3)."""
+    code = boot_bin
+    img = tb.build_boot(code)
+    assert img[0x20] | img[0x21] << 8 == tb.DFILE, "boot $4029 not D_FILE"
+    out = bytearray(img)
+    out[0x20:0x22] = tb.le16(tb.PROG)
+    return bytes(out)
+
+
+def main():
+    code_bin, boot_bin, out_dir = sys.argv[1:4]
+    code = open(code_bin, "rb").read()
+    boot = open(code_bin and boot_bin, "rb").read()
+    # the rebuilt sizes: engine 13210, boot 5897 (guard against one-byte
+    # shifts, the v0.5.6 lesson)
+    assert len(code) == 13210, f"engine is {len(code)} B, want 13210"
+    assert len(boot) == 5897, f"boot is {len(boot)} B, want 5897"
+    os.makedirs(out_dir, exist_ok=True)
+
+    # the shell block (FULL, first on tape)
+    prog = build_loader_lines()
+    core = bytearray(tb.sysvars()) + prog
+    assert PROG_SZ_OK(len(core))
+    img = tb.make_full(bytes(core))
+    assert img[-1] == 0x80
+    wt = img[29] | img[30] << 8
+    assert wt == 0x7FFD, "RAMTOP sysvar moved: 0x%04x" % wt
+
+    # the boot block for the mid-chain load
+    boot_img = boot_chain_payload(boot)
+
+    blocks = []
+    blocks.append(("RTLOAD01", tb.zx_name_record("RTLOAD01") + img))
+    blocks.append(("RTBOOT1M", tb.zx_name_record("RTBOOT1M") + boot_img))
+
+    for i, (nm, model_file) in enumerate(tb.RT_TOPICS):
+        model = open(os.path.join(models_dir(), model_file + ".bin"), "rb").read()
+        assert len(model) == tb.MSIZE and model[:4] == b"RTLM"
+        raw, M = tb.build_image(code, model, i, nm, nm, True)
+        short = tb.short_image(raw)
+        blocks.append((nm, tb.zx_name_record(nm) + short))
+        print(f"{nm:10} {model_file:16} short={len(short)} B, model @0x{M:04X}")
+
+    tape = b"EO81" + b"".join(tb.wrap_eo81(nm, d) for nm, d in blocks)
+    out = os.path.join(out_dir, "GLM_v066_RT16_TOPICS.t81")
+    open(out, "wb").write(tape)
+    print(f"RTLOAD01 full={len(img)} B, RTBOOT1M={len(boot_img)} B")
+    print(f"{out}: {len(tape)} B, {len(blocks)} blocks (REBUILT v0.6.6 engine)")
+
+
+def PROG_SZ_OK(n):
+    return n <= tb.DFILE - tb.Z
+
+
+def models_dir():
+    here = os.path.abspath(os.path.join(TOOLS, ".."))
+    cand = os.path.join(here, "models16_v05")
+    if os.path.isdir(cand):
+        return cand
+    return os.path.join(here, "models16")
+
+
+if __name__ == "__main__":
+    main()

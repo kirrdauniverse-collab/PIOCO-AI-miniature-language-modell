@@ -321,3 +321,27 @@ teszttel:
 - **Forras-szintu javitas a rebuildhez:** app16.c-be bekerult a
   `chat.greedy = 0; chat.max_new = 72;` inicializalas (state_apply/
   state_default utan) — a max_new gyoker forras-szintu foltja.
+
+## v066: a motor UJRAEPITVE z88dk 2.5-tel - a valaszadas Z80-szinten MUKODIK
+
+- A z88dk 2.5 forrasbol epult (a Debian/Ubutu csomagok torolve, a
+  releases csak forrast ad); az appmake/z80asm felulozasai:
+  ti8xk kihagyva (gmp hiany), perl make_lib_list javitva, zx81 clib
+  libsrc TARGET=zx81 + ixiy stdlib objektekkel epult.
+- Forditas (ports/zx81): DEFS = RT_MAX_VOCAB=48 CTX=8 EMB=16 HID=48
+  APP_MODEL_MAX=10240 MEM_MAX=6 JOURNAL_MAX=8 LINE_MAX=64.
+  Eredmeny: rtchat16.bin = 13210 B (regi: 13542), boot16.bin = 5897 B
+  (regi: 5137). A javitott app16.c benne van (chat.greedy/max_new init,
+  banner v0.6.6).
+- Z80 harness (harness_new.py): chat=$715C model=$7134 rt_chat_gen=$6628,
+  blob 0x746A (a build_image keplettel egyezik). Eredmeny:
+  steps=19 698 912, HL(n)=72 (teli valasz), tiszta HALT, SP=0x7E78.
+  A regi binarissal ellentetben NINCS veremszivargas - az ujraepites
+  meggyogyitotta a generalast.
+- Uj kasszeta: tools/v066build.py (motorfix NELKUL - a forrasbol javult):
+  RTLOAD01 shell (V066 banner) + RTBOOT1M (uj boot, NXTLIN patch) +
+  14 blokk az uj motorral.
+  GLM_v066_RT16_TOPICS.t81 = 243868 B, 16 blokk, t81verify OK.
+  md5: b195d8a5694ca176a28295203a4e6fdf
+- Ezutan: valodi emulator/gep ellenorzes (LOAD "" -> RUN -> ENTER ->
+  profil -> kerdes -> valasz), majd a fazis-3 RAMTOP/LD SP terv.

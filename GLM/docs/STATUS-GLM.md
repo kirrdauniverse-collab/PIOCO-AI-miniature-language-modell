@@ -34,3 +34,14 @@ javaslatait rendeli a mostani kódhoz. Minden sor: hol van a megoldás,
 | "MIT TENNÉL, ha ember lehetnél?" / "milyen nap van ma?" | nem konzerv válasz: a day-of-week a dátum-profilból számolható (óramodul + naptár-rutin tervezve); a hipotetikus kérdés a szándéktábla + szabad generálás kombinációja |
 | Szólások / konzerv válasz-slotok | 7 konzerv slot a 18 bejegyzésű szándéktábla mellett — memória- és token-spórolásra, ahogy javasoltad |
 | RAMTOP-átállítás + felső-memória tartószóna (adatok, szótár, tudás, esetleg a képernyő) | 🟢 v065: az `RTLOAD01` BASIC shell betöltő készen (bejelentkezőkép + magyarázat + ENTER → `LOAD "RTBASE16"`; `zx81/16k/GLM_v065_RT16_TOPICS.t81`); a valódi védett zóna (RAMTOP=0x7F00, motor-indító `LD SP` + 0x4026-írás) a v066 z88dk-körben — l. `docs/fazis-3-ramtop.md` |
+
+## v066 allapot (friss)
+
+- A valasz-hiany ket gyokere megtalalva: (1) max_new=0 (app16.c nem
+  hivta meg az rt_chat_init-et) -> forrasban javitva; (2) a szallitott
+  binaris generalo kodja serult (matmul veremszivargas, SP-nyomkovetes +
+  kulonbozo referencia-emulator igazolas) -> a motor UJRAEPITVE
+  z88dk 2.5-tel, a Z80 harness mar VALASZT general (n=72, tiszta HALT).
+- Uj kasszeta: zx81/16k/GLM_v066_RT16_TOPICS.t81 (16 blokk, verify OK).
+  Epites: tools/v066build.py; teljes lanc: bash build_all.sh (6 lepes zold).
+- Kovetkezo: valodi emulator/gep teszt, majd fazis-3 (RAMTOP + LD SP).
