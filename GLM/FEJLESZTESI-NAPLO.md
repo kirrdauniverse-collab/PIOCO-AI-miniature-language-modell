@@ -252,3 +252,29 @@ valódi gépen is fut.
 **Verzió:** v0.6 = pioco-0.6.p (5100 B), splash "16K  PIOCO  0.6".
 Teljes lánc zöld: epites → csomaggen → szimfuttatas → pgen → pfuttatas
 → zvaloditest (valódi emulátor, mindkét út).
+
+## v065.3 után: a válaszadás vizsgálata (PC-motor igazolás + kettéosztás)
+
+- A teljes v064-es ellenőrzés a chat-PROMPTIG jutott (banner + `you>`),
+  a válasz-előállítást valós gépen senki nem mérte — ez a mostani
+  jelenség (prompt él, válasz nincs) valószínűleg nem a v065 shell
+  hibája, hanem a v0.6.4 motor-útvonal sosem tesztelt következő lépése.
+- PC-igazolás (host/host_chat, base_g.bin): a motor BETÖLT és VÁLASZOL.
+  A blob karakterkészletének 0. bájtja (0x0D) a mai PC-motor 0x0A
+  elvárásával ütközik (rt_model_load rc=-6) — a szalagban lévő régi
+  bináris viszont épp a 0x0D-t várja (v0.6.4-es igazítás), ezért a
+  gépen a modell BETÖLT (a banner ezért jelenik meg).
+  PC-teszt eljárás: index28-at 0x0A-ra állítani, additív checksumot
+  újraszámolni, majd `./host/host_chat` (dátum/idő profil után a
+  válaszok jönnek, pl. `WHO ARE YOU` -> rövid, durva G-osztályú válasz).
+- A ZX81-oldali konzolút statikusan tiszta (D_FILE+1+row*33, sorok 8-21,
+  saját görgetés, üres hal_flush, entropy=FRAMES) — a nyomozás a
+  gen_reply/rt_chat_gen gépi szintű lépéséreTerjed: verem (USR-belépés
+  SP-je ~0x7FF6, crt0 nem állít SP-t) vagy a SLOW-módú generálás
+  látható fagyása (a gépelés után a képernyő percekig mozdulatlan,
+  a válasz karakterenként jön).
+- Döntő kettéosztás (a gazdának): az EREDETI GLM_v064_RT16_TOPICS.t81
+  futtatása (LOAD "" -> RUN -> boot -> profil -> you> -> kérdés).
+  Ha ott sem jön válasz: a hiba a v0.6.4 motorban van (v066: z88dk
+  újraépítés SP-kezeléssel + gondolkodás-jelzővel). Ha ott jön: a
+  v065 shell-lánc a gyanús.
