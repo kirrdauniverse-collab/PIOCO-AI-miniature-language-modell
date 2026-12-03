@@ -158,7 +158,10 @@ def main():
     # guard against one-byte shifts only (the v0.5.6 lesson)
     # v066C engine: 13206 (2.5 crt0); v066D engine: 12648 (OLD 1.8 crt0,
     # the real-hardware-proven startup - see zx81/v066d_crt0.asm)
-    assert len(code) in (13206, 12648), f"engine is {len(code)} B, want 13206 or 12648"
+    # v066F engine: 12662 (v066D crt0 + feltetel nelkuli SLOW belépés + AF'
+    # mentés/visszatöltés a save81/restore81-ben - a bevalt v0.6.4-es
+    # crt0-forma pontos mása, a 2.5-ös zcc IF-gardjainak kikerülésével)
+    assert len(code) in (13206, 12648, 12662), f"engine is {len(code)} B, want 13206/12648/12662"
     assert mode_b or len(boot) in (5137, 5521, 5897), \
         f"boot is {len(boot)} B, want 5137/5521/5897"
     if mode_e:
@@ -166,8 +169,8 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
 
     # the shell block (FULL, first on tape)
-    vers = {"v066b": "V066B", "v066c": "V066C", "v066d": "V066D", "v066e": "V066E"}
-    mode_ver = next((t for t in ("v066e", "v066d", "v066c", "v066b")
+    vers = {"v066b": "V066B", "v066c": "V066C", "v066d": "V066D", "v066e": "V066E", "v066f": "V066F"}
+    mode_ver = next((t for t in ("v066f", "v066e", "v066d", "v066c", "v066b")
                      if t in tape_name.lower()), None)
     if mode_e:
         prog = build_loader_lines_b(vers[mode_ver], load_name="RTBOOT1M")

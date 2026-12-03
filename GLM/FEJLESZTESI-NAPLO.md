@@ -571,3 +571,77 @@ utana garas prompt, billentyure uszas + fekete csikok).
   keresendo a hiba a boot-kornyezeten kivul is (motoron beluli LOAD-ut,
   DF_CC/echo ut) - de a v065.4-es tapasztalat alapjan ez a legnagyobb
   esellyel indulo konfiguracio.
+
+## v066F: a feher-kep crash GYOKERE megtalalva es javitva - a crt0 AF'/SLOW-ja
+
+**Felhasznaloi jelentesek (v066B..E):** "szep feher kep... total kiakadt" (B);
+"grafikus karakter, kerdojel, grafikus karakter... gombnyomasra a felso sor
+kiusztatva balra, ket vastag fekete csik" (C); "semmi se valtozott" (D);
+"gombnyomrasra kiusztatja a legfelso sort balra, majd lefagy feher keppel" (E).
+
+### A nyomozas lezarasa (harom szmok esese, aztan a donto bjt-szintu diff)
+
+1. **IX-szm LEZARVA:** sem a mi (v066D), sem a kiszallitott motor nem tartalmaz
+   EGYETLEN DD-prefixes utasitast sem - mert a z88dk 2.5 zx81-cele alapbol
+   `-mz80_ixiy` fordit (a config: `-Cs--reserve-regs-iy -L.../clibs/ixiy`,
+   ixiy_clib). Ezert a forras `ld ix,16384`-e a binarisban `FD 21 00 40`
+   (LD IY,$4000) - UGYANAZ, mint a bevalt binarisban. Teves gyanu.
+2. **A kiszallitott $7117 azonositva:** `21 E4 40; E5; C3 24 71...` = a z88dk
+   1.8 heap-free (freeall) rutinja a cleanupbol - mi nem hasznalunk malloc-ot,
+   nem kell helyettesiteni.
+3. **A donto lepes: bajt-szintu crt0-osszehasonlitas** (kiszallitott 1.8-as
+   $4082.. vs mi v066D $4082..). A kulonbseg PONTOSAN ket dolog:
+   - a bevalt belépés: `save81; CALL $0F2B (SLOW); ld (start1+1),sp; ...`
+     - a miénkbol a `CALL $0F2B` HIANYZIK;
+   - a bevalt save81: FLAGS-mentes + `EX AF,AF'; ld (a1save),A; EX AF,AF'`
+     - a miénkbol az AF'-mentes HIANYZIK;
+   - a bevalt restore81: `EX AF,AF'; ld A,(a1save); EX AF,AF'; EXX; ld HL,
+     (hl1save); EXX; LD IY,$4000; RET` - a miénkbol az AF'-visszatoltes HIANYZIK.
+   Mindezt az okozta, hogy a 2.5-os zcc -startup=2-vel az IF-gardok
+   (`IF (!DEFINED_startup | (startup=1))`) FALSE-t adtak, es a hivasok/bajtok
+   KIKERULTek a binarisbol (a forrasban megvannak!).
+
+### A mechanizmus (ROM-bol bajtonként igazolva)
+
+- A ZX81 NMI-szinkronszamlalo az **A'**-ben el: `$0066: EX AF,AF'; INC A;
+  JP M,$006D; JR Z,$006F; ...` - a kijelzo-tanc CSAK akkor fut le, ha a
+  INC elotti A' PONTOSAN $FF; a tanc a `$02A0: EX AF,AF'`-nal irja vissza
+  A'-t a MARGIN ($4028) szamabbol (MARGIN=2 -> $FF = stady state).
+- A bevalt crt0-ban a getk() MINDEN hivasnal meghivja a restore81-et
+  (binarisban igazolva: $40A9 ket hivoja: a cleanup es a getk $6CC5), tehat
+  minden billentyu-lekerdezes VISSZAPINNLI az A'-t az USR-belepessel
+  elmentett ertekre - a tanc szinkronja sosem csuszik el.
+- A v066D/E-ben az AF'-kezeles hianya miatt a 2.5-os clib kodja (amely af'-
+  et hasznal) osszekeverheti a szamlalot -> kimaradt kepkockak (a "felso sor
+  kiuszik balra" a klasszikus ZX81 frame-slip!), elromlik a CDFLAG-tiltatas,
+  a tanc `JP (IX)`-ja rossz kornyezetben fut -> PC=0 -> ROM init ->
+  RAM-CHECK ($03C9: CALL $02E7 sync + $02-toltes) -> **feher kep**.
+- Ez egysegesen magyarazza a v066B "azonnali feher kep"-et es a v066C/E
+  "halal a modulbetoltes utani elso gombnyomasra"-t: a lanc BASIC-vezérelt,
+  a crt0-kilépés + UJRA-bepés MINDEN modulbetoltesnel lefut.
+
+### A javitas (v066F) - a bevalt forma pontos masa
+
+- UJ crt0: `zx81/v066f_crt0.asm` (a v066d_crt0-bol): a `call $F2B` (belépés),
+  az AF'-mentes (save81) es az AF'-visszatoltes (restore81) FELTETEL NELKULI,
+  az a1save adatterulet mindig jelen. Igazolas a kasszetta-motorban:
+  - belépés `$408A: CD BB 40 (save81); CD 2B 0F (CALL $0F2B)` ✓
+  - restore81 `$40AC: 08 3A CC 40 08 D9 2A CD 40 D9 FD 21 00 40 C9` =
+    BAJTON AZONOS a bevalt binaris $40BE.. formaival ✓
+  - save81 `$40BB: 3A 01 40 32 D1 40 08 32 CC 40 08 D9 22 CD 40 D9 C9` ✓
+- UJ motor: **12662 B** (org 0x4082), map: model=$69EA, chat=$6A12,
+  rt_chat_gen=$6322, main=$4C2F; a CALL $7A40 a main elejen (1 db).
+- Z80 harness (tools/harness_v066.py cimekkel): ZOLD - steps=19 698 912,
+  HL(n)=72, SP=$7E78, tiszta HALT.
+- UJ kasszeta **GLM_v066F_RT16_TOPICS.t81** (16 blokk, verify OK,
+  md5 57d8fbbbad4c5cca39458e38e0b41c41): a BEVALT v065.4-es lanc
+  (RTLOAD01 PAUSE 0 kapu -> RTBOOT1M bajt-azonos) + a 14 motorblokk,
+  mindben ellenorizve a CALL $7A40 + a SLOW-belépés + az AF'-par.
+- build_all.sh **12/12** lepes, teljes futtatas zold.
+- tools/v066build.py: 12662 B-os motor elfogadva, V066F verzioszoveg.
+
+### Ha a v066F sem jo valos gepen (B-terv, elokeszitve)
+
+- A kiszallitott 13542 B motor SP-leakje ($63D3 matmul ciklus, iteracionkent
+  8 B, RET 0x0000 - sp_leak.py valos reproduce-vel) bajt-patchje a kovetkezo
+  izolacios lepes; igy a teljes 2.5-os toolchain-kockazat kikapcsolhato.

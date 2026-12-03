@@ -108,3 +108,24 @@ javaslatait rendeli a mostani kódhoz. Minden sor: hol van a megoldás,
 - v066E = a bevalt lanc pontos visszallitasa (shell PAUSE 0 -> RTBOOT1M
   bajt-azonos a v065.4-essel) + a JAVITOTT motor 14 blokkja. 16 blokk,
   verify OK. build_all 11/11 zold.
+
+## v066F allapot - A GYOKER MEGTALALVA, JAVITVA
+
+- A feher-kep crash gyokere: a 2.5-os zcc -startup=2-vel a regi crt0
+  IF-gardjai FALSE-t adtak -> a binarisbol KIKERULT a belépési `call $F2B`
+  (SLOW) ES az AF' mentese/visszatoltese (save81/restore81). A ZX81 NMI
+  szinkronszamlaloja az A'-ben el ($0066; a tanc $02A0-nal irja, csak
+  A'=$FF-nel fut) - a bevalt build minden getk()-nal visszapinnli
+  (a getk minden hivasnal restore81-et hiv!), a mienk nem hagyta.
+  Ez magyarazza a frame-slip-et ("felso sor kiuszik balra") es a PC=0
+  feher kepet egyarant, minden modulbetoltesi ciklusban.
+- Az IX/IY-szm lezarva: a 2.5-os zx81-cele alapbol -mz80_ixiy fordit,
+  a forras ld ix,16384-e FD 21 00 40 (LD IY,$4000) lesz - UGYANAZ, mint
+  a bevalt binarisban. A kiszallitott $7117 = 1.8-as heap-free, nem kell.
+- v066F = a bevalt crt0-forma pontos masa (v066f_crt0.asm: feltetel
+  nelkuli SLOW-belépés + AF'-par), motor 12662 B, harness zold (n=72).
+- UJ kasszeta: GLM_v066F_RT16_TOPICS.t81 (16 blokk OK; bevalt lanc:
+  RTLOAD01 PAUSE 0 -> RTBOOT1M bajt-azonos -> 14 motorblokk). build_all
+  12/12 zold.
+- B-terv (elokeszitve): a kiszallitott 13542 B motor $63D3-as SP-leakjenek
+  bajt-patchje, ha a valos gep ujra fagyna.
