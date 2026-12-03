@@ -44,4 +44,15 @@ javaslatait rendeli a mostani kódhoz. Minden sor: hol van a megoldás,
   z88dk 2.5-tel, a Z80 harness mar VALASZT general (n=72, tiszta HALT).
 - Uj kasszeta: zx81/16k/GLM_v066_RT16_TOPICS.t81 (16 blokk, verify OK).
   Epites: tools/v066build.py; teljes lanc: bash build_all.sh (6 lepes zold).
-- Kovetkezo: valodi emulator/gep teszt, majd fazis-3 (RAMTOP + LD SP).
+- **Valódi gépi teszt (felhasználó):** a v066 kazetta betölt, de a boot
+  logójának csak az ELSO sora jelenik meg, aztán a gép lefagy.
+  A romsim-ösvény LEZÁRVA: a RUN-gépelés a bizonyítottan működő
+  `pioco-0.6.p` kontrollal is elhal, és a SLOW-hívás ($0F2B) a szimban a
+  régi (valódi gépen bevált) crt0-val sem tér vissza → szimulátor-
+  műtermék, nem bináris-hiba (l. FEJLESZTESI-NAPLO).
+- **Izoláló kazetták kész (7/7 build lépés):**
+  `GLM_v066A_RT16_TOPICS.t81` = ÚJ motor + RÉGI (v0.6.4-es, valódi gépen
+  bevált) boot → ha ez megy, a hibás a z88dk 2.5 boot-újrafordítás, és a
+  felhasználónak azonnal válaszoló v066-ja lesz;
+  `GLM_v066o_RT16_TOPICS.t81` = ÚJ motor + régi-crt0 boot (tartalék).
+- Kovetkezo: a v066A valódi gépi tesztje; ha jó → fazis-3 (RAMTOP + LD SP).

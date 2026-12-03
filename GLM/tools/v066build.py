@@ -13,7 +13,14 @@ the max_new fix at source level (chat.greedy/chat.max_new set in main).
 No motorfix here: the new binary is generated correctly (Z80 harness:
 n=72 chars, clean HALT, SP intact), so patching would corrupt it.
 
-Usage: v066build.py <rtchat16.bin> <boot16.bin> <out-dir>
+Usage: v066build.py <rtchat16.bin> <boot16.bin> <out-dir> [tape-name]
+
+Isolation variants (real-hardware freeze hunt, v066 follow-up):
+  - GLM_v066     : rebuilt motor + rebuilt boot   (boot16.bin,  5897 B)
+  - GLM_v066A    : rebuilt motor + V0.6.4 OLD boot (rboot16.bin, 5137 B)
+                   -> the boot that DID reach the you> prompt on real
+                   hardware in v065.4; isolates the z88dk 2.5 boot rebuild
+  - GLM_v066o    : rebuilt motor + old-crt0 boot  (boot16_oldcrt0.bin, 5521 B)
 """
 import os
 import sys
@@ -87,12 +94,15 @@ def boot_chain_payload(boot_bin):
 
 def main():
     code_bin, boot_bin, out_dir = sys.argv[1:4]
+    tape_name = sys.argv[4] if len(sys.argv) > 4 else "GLM_v066_RT16_TOPICS.t81"
     code = open(code_bin, "rb").read()
     boot = open(code_bin and boot_bin, "rb").read()
-    # the rebuilt sizes: engine 13210, boot 5897 (guard against one-byte
-    # shifts, the v0.5.6 lesson)
+    # the rebuilt sizes: engine 13210; boot may be the 2.5 rebuild (5897),
+    # the old-crt0 rebuild (5521) or the shipped v0.6.4 binary (5137) -
+    # guard against one-byte shifts only (the v0.5.6 lesson)
     assert len(code) == 13210, f"engine is {len(code)} B, want 13210"
-    assert len(boot) == 5897, f"boot is {len(boot)} B, want 5897"
+    assert len(boot) in (5137, 5521, 5897), \
+        f"boot is {len(boot)} B, want 5137/5521/5897"
     os.makedirs(out_dir, exist_ok=True)
 
     # the shell block (FULL, first on tape)
@@ -120,7 +130,7 @@ def main():
         print(f"{nm:10} {model_file:16} short={len(short)} B, model @0x{M:04X}")
 
     tape = b"EO81" + b"".join(tb.wrap_eo81(nm, d) for nm, d in blocks)
-    out = os.path.join(out_dir, "GLM_v066_RT16_TOPICS.t81")
+    out = os.path.join(out_dir, tape_name)
     open(out, "wb").write(tape)
     print(f"RTLOAD01 full={len(img)} B, RTBOOT1M={len(boot_img)} B")
     print(f"{out}: {len(tape)} B, {len(blocks)} blocks (REBUILT v0.6.6 engine)")

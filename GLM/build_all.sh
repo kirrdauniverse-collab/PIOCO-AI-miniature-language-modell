@@ -15,12 +15,18 @@ python3 eszkozok/pgen.py
 echo "== 4/6 16K multiload .T81 szalag-ellenőrzés (GLM_v064) =="
 python3 tools/t81verify.py zx81/16k/GLM_v064_RT16_TOPICS.t81
 
-echo "== 5/6 RTLOAD01 shell betöltő + v065 kazetta (RAMTOP-előkészítés) =="
+echo "== 5/7 RTLOAD01 shell betöltő + v065 kazetta (RAMTOP-előkészítés) =="
 python3 tools/rtlbuild.py
 python3 tools/t81verify.py zx81/16k/GLM_v065_RT16_TOPICS.t81
 
-echo "== 6/6 v066 kazetta az újraépített motorral (z88dk rebuild, javított app16.c) =="
+echo "== 6/7 v066 kazetta az újraépített motorral (z88dk rebuild, javított app16.c) =="
 python3 tools/v066build.py build16/rtchat16.bin build16/boot16.bin zx81/16k
 python3 tools/t81verify.py zx81/16k/GLM_v066_RT16_TOPICS.t81
+
+echo "== 7/7 v066 izoláló kazetták (valódi-gepi fagy: RÉGI boot + UJ motor) =="
+python3 tools/v066build.py build16/rtchat16.bin build16/boot16_v064.bin zx81/16k GLM_v066A_RT16_TOPICS.t81
+python3 tools/t81verify.py zx81/16k/GLM_v066A_RT16_TOPICS.t81
+python3 tools/v066build.py build16/rtchat16.bin build16/boot16_oldcrt0.bin zx81/16k GLM_v066o_RT16_TOPICS.t81
+python3 tools/t81verify.py zx81/16k/GLM_v066o_RT16_TOPICS.t81
 
 echo "OK: minden lépés hibátlanul lefutott."

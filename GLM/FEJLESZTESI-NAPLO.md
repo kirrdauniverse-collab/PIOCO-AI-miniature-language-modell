@@ -345,3 +345,40 @@ teszttel:
   md5: b195d8a5694ca176a28295203a4e6fdf
 - Ezutan: valodi emulator/gep ellenorzes (LOAD "" -> RUN -> ENTER ->
   profil -> kerdes -> valasz), majd a fazis-3 RAMTOP/LD SP terv.
+
+## v066 valosi gepi teszt: a boot elso logo-sora utan fagy - izolalas
+
+- **Felhasznaloi jelentes (valodi gep):** a 15 KB-os elso blokk (RTLOAD01)
+  betolt, az RTBOOT1M is, de a tobbsoros karaktergrafika logonak csak az
+  ELSO sora jelenik meg, aztan a gep lefagy. (Megjegyzes: az elso blokk
+  azert 15 KB, mert nem "pár BASIC sor", hanem a teljes RAM-kép
+  0x4009-0x7FFD kijelzo-fajllal egyutt - igy allitja helyre a LOAD a gep
+  alsó memóriáját; a BASIC sorok benne vannak.)
+- **romsim-mutermek, LEZARVA (kontroll-teszttel):**
+  1. A RUN-gepeles mar a BIZONYITOTAN MUKODO `pioco-0.6.p` kontrollal is
+     elhal a szimulátorban (sysvars 0xFFFF) -> a romsim RUN/INPUT
+     gepelés-utánzása megbízhatatlan, programindításra NEM használható.
+  2. Közvetlen boot-harness (teljes kép 0x4009-tol, PC=0x4082): a
+     CALL $0F2B (SLOW) soha nem tér vissza - UJ (2.5-ös crt0) ES REGI
+     crt0-val egyaránt. Mivel a v064 ugyanazzal a `cd 2b 0f` hívással a
+     valodi gepen MUKODOTT, ez a szimulátor display-render/NMI
+     műterméke - a valodi fagyás oka NEM ebben rejlik. Több szim-időt a
+     hibába fektetni NEM ér.
+- **Izoláló kasszetak (a crt0/codegen gyanu eldöntésére):** a v065.4-ben a
+  RÉGI boot bináris (rboot16.bin, 5137 B, z88dk 1.8, banner "v0.6.4") a
+  valodi gepen felbootolt a you> promptig. A v066 bootja ujraepitett
+  (5897 B, z88dk 2.5 crt0: save81/zx81_altint utvonal). Két uj kasszeta:
+  - `GLM_v066A_RT16_TOPICS.t81` = UJ motor (13210 B) + RÉGI boot
+    (boot16_v064.bin). HA EZ MUKODIK: a hibás a 2.5-ös boot-újrafordítás,
+    es a felhasznalonak azonnal valaszolo v066-ja lesz.
+  - `GLM_v066o_RT16_TOPICS.t81` = UJ motor + regi-crt0-val ujraforditott
+    boot (boot16_oldcrt0.bin, 5521 B). Tartalék: ha a v066A sem jó, ez
+    dönt a crt0 vs. 2.5-ös codegen kérdésről.
+  - `tools/v066build.py` paraméterezve (boot-hossz 5137/5521/5897,
+    tetszőlegs kimeneti név); a két boot-bináris a build16/-ben
+    (boot16_v064.bin, boot16_oldcrt0.bin).
+  - md5: v066A = 25fb7bc4ffe0a8392bfb36d13dc94b29,
+    v066o = 01f570c98ffc096c0f2d05137de2054c (mindkettő t81verify OK, 16 blokk).
+- Ha a v066A sem jó a valodi gepen: kovetkezo kandidatus a 2.5-ös
+  codegen a say()/hal_putchar útvonalon (-O1/-O2 ujraforditas), vagy
+  diagnosztikai byte-patch a logo masodik sora elotti elso hívásra.
