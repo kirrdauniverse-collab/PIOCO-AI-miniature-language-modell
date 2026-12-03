@@ -98,3 +98,13 @@ javaslatait rendeli a mostani kódhoz. Minden sor: hol van a megoldás,
   CALL $7A40 megtartva. 12648 B; harness zold (n=72, SP=$7E78).
 - UJ kasszeta: GLM_v066D_RT16_TOPICS.t81 (15 blokk OK, shell "PICO AI
   V066D IS LOADING", javitott PAUSE 0). build_all 10/10 zold.
+
+## v066E allapot
+
+- v066D (regi crt0) valos gepen: "semmi se valtozott" -> a crt0-gyanu lezarva.
+- A meghatarozo kulonbseg: a bevalt v065.4-es lancban a BOOT (RTBOOT1M)
+  installalta a kijelzo-blobot (CALL $7A40 a boot16_v064.bin-ben,
+  bajtszinten igazolva) es a boot kerdezett. A boot nelkuli lancokban ez hianyzik.
+- v066E = a bevalt lanc pontos visszallitasa (shell PAUSE 0 -> RTBOOT1M
+  bajt-azonos a v065.4-essel) + a JAVITOTT motor 14 blokkja. 16 blokk,
+  verify OK. build_all 11/11 zold.

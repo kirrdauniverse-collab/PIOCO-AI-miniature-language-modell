@@ -536,3 +536,38 @@ majd eltunt a kep es ket vastag fekete csik fut fuggolegesen."
   beluli LOAD-ut (a ROM LOAD IX-kezelese) es a CRT0-vegleges ellenorzes;
   de a v065.4-es valos-gepi tapasztalat (REGI crt0 + blob install = el a
   you>-ig) erosen e mellett szol.
+
+## v066E: a bevalt v065.4-es lanc + a javitott motor (a "semmi se valtozott" utan)
+
+**Felhasznaloi jelentes (v066D):** "semmi se valtozott" - a REGI crt0 sem
+segitett: ugyanaz a kep, mint a v066C-ben (kerdesek + modulbetoltes OK,
+utana garas prompt, billentyure uszas + fekete csikok).
+
+### A crt0-gyanu LEZARVA, a bajonetalani kulonbseg: a BOOT
+
+- A v065.4 (a te gepeden eljutott a you>-ig) es a v066C/D kozott mar CSAK
+  egy strukturális kulonbseg van: a v065.4-ben a lanc RTBOOT1M BOOT-tal
+  indult. Bajtszintu igazolas: a boot16_v064.bin (5137 B) maga tartalmaz
+  1 db CALL $7A40 (blob-install, IX=$7AC9) ES 1 db CALL $0F2B (SLOW) -
+  vagyis a BEVALT lancban a boot epitette fel a kijelzo-kornyezetet,
+  mielott a motor barmihez nyult volna, es a boot kerdezett (logo + kerdesek).
+- A boot nélkuli lancokban a BASIC-szintu kerdesek utan a motor
+  "nyers" LOAD-kornyezetben indul - ez a kulonbseg (chained LOAD mas
+  regiszter-kornyezete, l. a retro-tinyllm STATUS 3. pontjat) a maradok
+  gyanusitott.
+
+### v066E: az egyetlen bevalt konfiguracio + a megjavitott motor
+
+- Lanc: RTLOAD01 shell (PAUSE 0 kapu, "PICO AI V066E IS LOADING") ->
+  RTBOOT1M (a BEVALT v0.6.4-es boot, bajt-azonosan visszaallitva:
+  a kasszeta RTBOOT1M blokkja bajtrol bajtra egyezik a v065.4-essel -
+  programozottan ellenorizve) -> a JAVITOTT v066D motor 14 blokkja
+  (mindben 1 db CALL $7A40, ellenorizve).
+- A v065.4-hez kepest az EGYETLEN elteres a motorblokkok tartalma
+  (uj, sérult-codegen-mentes engine) - pont az, ami javitva lett.
+- UJ kasszeta GLM_v066E_RT16_TOPICS.t81 (16 blokk, verify OK,
+  md5 0151b212c3509fcfc856e37dea3fe04e). build_all 11/11 lepes.
+- Ha EZ sem valasol valos gepen, akkor a motor-indulas utani allapotban
+  keresendo a hiba a boot-kornyezeten kivul is (motoron beluli LOAD-ut,
+  DF_CC/echo ut) - de a v065.4-es tapasztalat alapjan ez a legnagyobb
+  esellyel indulo konfiguracio.

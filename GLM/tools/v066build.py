@@ -96,7 +96,7 @@ def build_loader_lines():
     return prog
 
 
-def build_loader_lines_b(ver="V066D"):
+def build_loader_lines_b(ver="V066D", load_name="RTBASE16"):
     """v066B/C shell: NO boot chain, NO INPUT gate. PAUSE 0 waits for any
     key (token 0xF2 = PAUSE, verified; FP(0) = 5 zero bytes), then the
     next line LOADs the engine's first block, whose own line 2
@@ -120,7 +120,7 @@ def build_loader_lines_b(ver="V066D"):
     add(bytes([PRINT_]) + zx_quoted("MINIATURE AI MODEL FOR 16K"))
     add(bytes([PRINT_]) + zx_quoted("PRESS PLAY THEN ANY KEY"))
     add(bytes([PAUSEB, 0x1C, 0x7E, 0, 0, 0, 0, 0]))  # PAUSE 0: '0'+marker+FP(0)
-    add(bytes([LOADB, QUOTE]) + tb.zx_name("RTBASE16") + bytes([QUOTE]))
+    add(bytes([LOADB, QUOTE]) + tb.zx_name(load_name) + bytes([QUOTE]))
     prog = b"".join(h + l + b + n for h, l, b, n in lines) + bytes([NL])
     return prog
 
@@ -142,6 +142,12 @@ def main():
     # bootless shell mode: v066B (the first bootless variant, broken
     # PAUSE line) and v066C (fixed PAUSE + engine-side blob install)
     mode_b = any(t in tape_name.lower() for t in ("v066b", "v066c", "v066d"))
+    # v066E: the PROVEN v065.4 chain (shell + RTBOOT1M boot + engine blocks)
+    # but with the FIXED engine; the boot installs the display blob itself
+    # (boot16_v064.bin contains CALL $7A40 + CALL $0F2B) and asks the
+    # profile questions, exactly like the chain that reached you> on the
+    # real machine. The shell keeps the PAUSE 0 gate (no INPUT C).
+    mode_e = "v066e" in tape_name.lower()
     code = open(code_bin, "rb").read()
     boot = b""
     if not mode_b:
@@ -155,13 +161,20 @@ def main():
     assert len(code) in (13206, 12648), f"engine is {len(code)} B, want 13206 or 12648"
     assert mode_b or len(boot) in (5137, 5521, 5897), \
         f"boot is {len(boot)} B, want 5137/5521/5897"
+    if mode_e:
+        assert len(boot) == 5137, "v066E needs the proven v0.6.4 boot (5137 B)"
     os.makedirs(out_dir, exist_ok=True)
 
     # the shell block (FULL, first on tape)
-    ver = {"v066b": "V066B", "v066c": "V066C", "v066d": "V066D"}[
-        next(t for t in ("v066d", "v066c", "v066b") if t in tape_name.lower())
-      ] if mode_b else ""
-    prog = build_loader_lines_b(ver) if mode_b else build_loader_lines()
+    vers = {"v066b": "V066B", "v066c": "V066C", "v066d": "V066D", "v066e": "V066E"}
+    mode_ver = next((t for t in ("v066e", "v066d", "v066c", "v066b")
+                     if t in tape_name.lower()), None)
+    if mode_e:
+        prog = build_loader_lines_b(vers[mode_ver], load_name="RTBOOT1M")
+    elif mode_b:
+        prog = build_loader_lines_b(vers[mode_ver])
+    else:
+        prog = build_loader_lines()
     core = bytearray(tb.sysvars()) + prog
     assert PROG_SZ_OK(len(core))
     img = tb.make_full(bytes(core))
@@ -193,7 +206,7 @@ def main():
     open(out, "wb").write(tape)
     print(f"RTLOAD01 full={len(img)} B, RTBOOT1M={'NONE (B-mode)' if mode_b else len(boot_img)}")
     print(f"{out}: {len(tape)} B, {len(blocks)} blocks "
-          f"({'bootless B-mode' if mode_b else 'REBUILT v0.6.6 engine'})")
+          f"({'bootless B-mode' if mode_b else ('PROVEN-BOOT + fixed engine (v066E)' if mode_e else 'REBUILT v0.6.6 engine')})")
 
 
 def PROG_SZ_OK(n):
