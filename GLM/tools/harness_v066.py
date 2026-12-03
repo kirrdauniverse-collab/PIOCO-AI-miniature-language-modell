@@ -2,9 +2,9 @@
 """rt_chat_gen Z80 harness az UJRAEPITETT (z88dk 2.5) motorhoz.
 v066C: a motor most mar a main() elejen CALL $7A40 (ALTINT_ON, IX=$7AC9)
 - a feher-kep javitas; a gen-ut szamara ignoralhato, a harness a gen-t
-kozvetlenul hivja. Cimek a rtchat16_v066c.map-bol:
-model=$7130, chat=$7158, rt_chat_gen=$6624.
-A kod 0x4082-tol toltodik (13206 B), a blob M = 0x4009+116+len(code)+83.
+kozvetlenul hivja. v066D: a REGI (1.8-as, valos HW-n bevalt) crt0-val ujraepitett motor;
+cimek a rtchat16_v066d.map-bol: model=$69DC, chat=$6A04, rt_chat_gen=$6314.
+A kod 0x4082-tol toltodik (12648 B), a blob M = 0x4009+116+len(code)+83.
 LEPSZ-PLAFON: a teljes 72-token valasz ~19.7 millio Z80 lepes a 32x32-es
 szorzassal (l_small_mul) - az 5M-os plafon TUL ALACSONY volt (a regi
 zold futas magasabb plafonnal futott); most 60M.
@@ -14,9 +14,9 @@ sys.path.insert(0, "/workspace/GLM/eszkozok")
 from romsim import Z80
 
 TAPE = "/workspace/GLM/zx81/16k/GLM_v065_4_RT16_TOPICS.t81"
-CODE = "/workspace/GLM/build16/rtchat16_v066c.bin"  # v066C motor (org 0x4082)
+CODE = "/workspace/GLM/build16/rtchat16_v066d.bin"  # v066D motor, REGI crt0 (org 0x4082=16514)
 
-MODEL, CHAT, GEN = 0x7130, 0x7158, 0x6624
+MODEL, CHAT, GEN = 0x69DC, 0x6A04, 0x6314
 VOCAB, CTX, EMB, H1, H2, TEMP_SH = 48, 8, 8, 4, 0, 2
 
 def blob_from_tape():

@@ -96,7 +96,7 @@ def build_loader_lines():
     return prog
 
 
-def build_loader_lines_b():
+def build_loader_lines_b(ver="V066D"):
     """v066B/C shell: NO boot chain, NO INPUT gate. PAUSE 0 waits for any
     key (token 0xF2 = PAUSE, verified; FP(0) = 5 zero bytes), then the
     next line LOADs the engine's first block, whose own line 2
@@ -116,7 +116,7 @@ def build_loader_lines_b():
         lines.append((bnum(len(lines) + 1), llen(body), body, bytes([NL])))
 
     add(bytes([REMB]) + zx_text("PICO AI GLM SHELL LOADER"))
-    add(bytes([PRINT_]) + zx_quoted("PICO AI V066C IS LOADING"))
+    add(bytes([PRINT_]) + zx_quoted(f"PICO AI {ver} IS LOADING"))
     add(bytes([PRINT_]) + zx_quoted("MINIATURE AI MODEL FOR 16K"))
     add(bytes([PRINT_]) + zx_quoted("PRESS PLAY THEN ANY KEY"))
     add(bytes([PAUSEB, 0x1C, 0x7E, 0, 0, 0, 0, 0]))  # PAUSE 0: '0'+marker+FP(0)
@@ -141,7 +141,7 @@ def main():
     tape_name = sys.argv[4] if len(sys.argv) > 4 else "GLM_v066_RT16_TOPICS.t81"
     # bootless shell mode: v066B (the first bootless variant, broken
     # PAUSE line) and v066C (fixed PAUSE + engine-side blob install)
-    mode_b = any(t in tape_name.lower() for t in ("v066b", "v066c"))
+    mode_b = any(t in tape_name.lower() for t in ("v066b", "v066c", "v066d"))
     code = open(code_bin, "rb").read()
     boot = b""
     if not mode_b:
@@ -150,13 +150,18 @@ def main():
     # -4 B vs the v066 13210); boot may be the 2.5 rebuild (5897),
     # the old-crt0 rebuild (5521) or the shipped v0.6.4 binary (5137) -
     # guard against one-byte shifts only (the v0.5.6 lesson)
-    assert len(code) == 13206, f"engine is {len(code)} B, want 13206"
+    # v066C engine: 13206 (2.5 crt0); v066D engine: 12648 (OLD 1.8 crt0,
+    # the real-hardware-proven startup - see zx81/v066d_crt0.asm)
+    assert len(code) in (13206, 12648), f"engine is {len(code)} B, want 13206 or 12648"
     assert mode_b or len(boot) in (5137, 5521, 5897), \
         f"boot is {len(boot)} B, want 5137/5521/5897"
     os.makedirs(out_dir, exist_ok=True)
 
     # the shell block (FULL, first on tape)
-    prog = build_loader_lines_b() if mode_b else build_loader_lines()
+    ver = {"v066b": "V066B", "v066c": "V066C", "v066d": "V066D"}[
+        next(t for t in ("v066d", "v066c", "v066b") if t in tape_name.lower())
+      ] if mode_b else ""
+    prog = build_loader_lines_b(ver) if mode_b else build_loader_lines()
     core = bytearray(tb.sysvars()) + prog
     assert PROG_SZ_OK(len(core))
     img = tb.make_full(bytes(core))

@@ -38,4 +38,8 @@ python3 tools/v066build.py build16/rtchat16_v066c.bin build16/boot16_v064.bin zx
 python3 tools/t81verify.py zx81/16k/GLM_v066C_RT16_TOPICS.t81
 python3 tools/harness_v066.py
 
+echo "== 10/10 v066D kazetta (REGI crt0-s motor + NMI-blob install + javitott PAUSE 0) =="
+python3 tools/v066build.py build16/rtchat16_v066d.bin build16/boot16_v064.bin zx81/16k GLM_v066D_RT16_TOPICS.t81
+python3 tools/t81verify.py zx81/16k/GLM_v066D_RT16_TOPICS.t81
+
 echo "OK: minden lépés hibátlanul lefutott."

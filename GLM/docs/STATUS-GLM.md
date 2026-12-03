@@ -86,3 +86,15 @@ javaslatait rendeli a mostani kódhoz. Minden sor: hol van a megoldás,
    PAUSE 0-val. build_all 9/9 zold (utolso lepes a harness).
 5. Teszt: power-cycle; a PAUSE/LOAD alatti feher kep ELVARHATO (~1.5-2 perc);
    utana "you>" prompt es valasz.
+
+## v066D allapot
+
+- v066C valos gepen: kerdesek + modulbetoltes OK (az IX-fix hatos!), de
+  utana garas prompt, billentyure kepernyo-uszas es ket fekete fuggoleges
+  csik -> a 2.5-os crt0 sajat altintja (0x4157) + blob-kettos install
+  karenciaja.
+- v066D: a motor UJRAEPITVE a REGI (1.8-as, valos HW-n bevalt) crt0-val
+  (org 16514, startup=1 SLOW, nincs sajat altint) + a main() eleji
+  CALL $7A40 megtartva. 12648 B; harness zold (n=72, SP=$7E78).
+- UJ kasszeta: GLM_v066D_RT16_TOPICS.t81 (15 blokk OK, shell "PICO AI
+  V066D IS LOADING", javitott PAUSE 0). build_all 10/10 zold.

@@ -492,3 +492,47 @@ kotelezoen javitandora bizonyult.
   A PAUSE alatt es a LOAD alatt a kep FEHER - az NEM hiba (FAST/LOAD alatt
   a kijelzo-generator kikapcsol); ~1.5-2 perc utan a gepnek vissza kell
   jonnie a kepernyore es a "you>" promptra.
+
+## v066D: a kettes szint (kerdesek + modulbetoltes UTAN) összeomlasa -> REGI crt0
+
+**Felhasznaloi jelentes (v066C):** "az adatokat bekerte, betoltotte a
+kovetkezo modult, majd megjelent alul egy grafikus karakter, egy kerdojel
+es ismet egy grafikus karakter. Gombnyomasra a felso sort kiusztatta balra,
+majd eltunt a kep es ket vastag fekete csik fut fuggolegesen."
+
+### A jelentés erteke
+
+- A v066C Ket nagy lepest tett: a profil-kerdesek MUKODTEK es a modul
+  BETOLTOTT - a main() eleji CALL $7A40 (IX=$7AC9) fix hatos, a motor el.
+- Az összeomlas most a 2.5-os crt0 SAJAT altint-masolatanak kornyekezeteben
+  van (a crt0 startup=2-n az sajat 0x4157-es altintjat installalja, a mi
+  blobunk meg felulirja IX-et - a kettvegyites valos HW-n soha nem volt
+  tesztelve), ill. a prompt/echo kijelzo-utjan. A "grafikus karakter, kerdojel,
+  grafikus karakter" garas prompt es a billentyure jotto balra-uszas+fekete
+  csikok a kijelzo-lanc karenciajanak tunetei.
+
+### A dontes: a tervezett 3. ut - REGI crt0 (v066D)
+
+- Az egesz motor UJRAEPULVE a REGI (z88dk 1.8-kori, valos gepen BEVALT,
+  v0.6.4-ben hasznalt) crt0-val: `ports/zx81/build16k/zx81rt_crt0.asm`
+  (org 16514; startup=1 -> call $F2B SLOW; nincs sajat altint-install).
+- A 2.5-os z80asm kompatibilitasi javitasok a masolaton
+  (zx81/v066d_crt0.asm): a HRG-agak hrg_on/hrg_off hivasai es a
+  zx81_altint.def INCLUDE kikommentezve (a mi motorunk maga hivja a
+  $7A40-es blobot), plusz a 2.5-os clib altal kovetelt
+  __CLIB_ZX_CAPITAL_TRANSFORM / __CLIB_ZX_INVERSE_TRANSFORM defc-ek
+  (mode 0: kisbetu -> nagybetu).
+- UJ motor: **12648 B** (org 0x4082), map: model=$69DC, chat=$6A04,
+  rt_chat_gen=$6314, main=$4C21; a CALL $7A40 a main elejen (abs $4C24),
+  pontosan 1 db - a bevalt v0.5.x-mintaval egyezik.
+- **Z80 harness: zold** - steps=19 698 912, HL(n)=72, SP=$7E78, tiszta HALT
+  (tools/harness_v066.py a v066D binarisra + cimekre allitva).
+- **UJ kasszeta GLM_v066D_RT16_TOPICS.t81** (15 blokk, verify OK,
+  md5 0aa2de00477fc52e70ba9058379298e9): shell "PICO AI V066D IS LOADING",
+  PAUSE 0 bajtok F2 1C 7E 00 00 00 00 00, CALL $7A40 Minden (14/14)
+  motorblokkban.
+- build_all.sh 10/10 lepes; teljes futtatas zold.
+- Ha a v066D sem jo valos gepen: a kovetkezo izolacios lepes a motoron
+  beluli LOAD-ut (a ROM LOAD IX-kezelese) es a CRT0-vegleges ellenorzes;
+  de a v065.4-es valos-gepi tapasztalat (REGI crt0 + blob install = el a
+  you>-ig) erosen e mellett szol.
