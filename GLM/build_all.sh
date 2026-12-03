@@ -29,4 +29,8 @@ python3 tools/t81verify.py zx81/16k/GLM_v066A_RT16_TOPICS.t81
 python3 tools/v066build.py build16/rtchat16.bin build16/boot16_oldcrt0.bin zx81/16k GLM_v066o_RT16_TOPICS.t81
 python3 tools/t81verify.py zx81/16k/GLM_v066o_RT16_TOPICS.t81
 
+echo "== 8/8 v066B kazetta (boot NELKUL + PAUSE 0 - a fagy-nyomozas dontolepes) =="
+python3 tools/v066build.py build16/rtchat16.bin build16/boot16_v064.bin zx81/16k GLM_v066B_RT16_TOPICS.t81
+python3 tools/t81verify.py zx81/16k/GLM_v066B_RT16_TOPICS.t81
+
 echo "OK: minden lépés hibátlanul lefutott."

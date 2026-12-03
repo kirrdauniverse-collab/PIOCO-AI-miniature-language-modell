@@ -21,6 +21,21 @@ Isolation variants (real-hardware freeze hunt, v066 follow-up):
                    -> the boot that DID reach the you> prompt on real
                    hardware in v065.4; isolates the z88dk 2.5 boot rebuild
   - GLM_v066o    : rebuilt motor + old-crt0 boot  (boot16_oldcrt0.bin, 5521 B)
+  - GLM_v066B    : NO boot block at all - the shell LOADs RTBASE16
+                   directly. Decisive step: the RTBOOT1M payload is
+                   byte-identical between the WORKING v065.4 tape and
+                   the freezing v066A tape (0 differing bytes in 15897),
+                   so the boot binary is exonerated; if v066B answers
+                   on the real machine, the boot's logo/blob/NMI
+                   path was the environmental culprit, and the engine
+                   itself is fine (its max_new=72 init answers without
+                   the profile questions). If v066B still freezes, the
+                   rebuilt engine's z88dk 2.5 crt0/altint start is next.
+
+The v066B shell replaces the annoying INPUT C gate with PAUSE 0
+(token 0xF2 - VERIFIED from the ROM keyword table AND Wikipedia's ZX81
+character set; the 0xF1 noted earlier is LET and would have broken the
+line). PAUSE 0 stacks the 5 zero FP bytes of 0 and waits for ANY key.
 """
 import os
 import sys
@@ -30,7 +45,7 @@ sys.path.insert(0, TOOLS)
 
 import t81build16 as tb
 
-REMB, PRINT_, INPUT_, LOADB = 0xEA, 0xF5, 0xEE, 0xEF
+REMB, PRINT_, INPUT_, LOADB, PAUSEB = 0xEA, 0xF5, 0xEE, 0xEF, 0xF2
 NL, SPACE, QUOTE, HYPHEN = 0x76, 0x00, 0x0B, 0x16
 
 
@@ -81,6 +96,26 @@ def build_loader_lines():
     return prog
 
 
+def build_loader_lines_b():
+    """v066B shell: NO boot chain, NO INPUT gate. PAUSE 0 waits for any
+    key (token 0xF2 = PAUSE, verified; FP(0) = 5 zero bytes), then the
+    next line LOADs the engine's first block, whose own line 2
+    (IF USR 16514=1 THEN LOAD ...) chains the rest of the tape."""
+    lines = []
+
+    def add(body):
+        lines.append((bnum(len(lines) + 1), llen(body), body, bytes([NL])))
+
+    add(bytes([REMB]) + zx_text("PICO AI GLM SHELL LOADER"))
+    add(bytes([PRINT_]) + zx_quoted("PICO AI V066B IS LOADING"))
+    add(bytes([PRINT_]) + zx_quoted("MINIATURE AI MODEL FOR 16K"))
+    add(bytes([PRINT_]) + zx_quoted("PRESS PLAY THEN ANY KEY"))
+    add(bytes([PAUSEB, 0x7E, 0, 0, 0, 0, 0]))   # PAUSE 0: wait any key
+    add(bytes([LOADB, QUOTE]) + tb.zx_name("RTBASE16") + bytes([QUOTE]))
+    prog = b"".join(h + l + b + n for h, l, b, n in lines) + bytes([NL])
+    return prog
+
+
 def boot_chain_payload(boot_bin):
     """RTBOOT01 image (FULL) from the NEW boot16.bin, NXTLIN patched to
     PROG for the mid-chain resume (same recipe as v065.3)."""
@@ -95,18 +130,21 @@ def boot_chain_payload(boot_bin):
 def main():
     code_bin, boot_bin, out_dir = sys.argv[1:4]
     tape_name = sys.argv[4] if len(sys.argv) > 4 else "GLM_v066_RT16_TOPICS.t81"
+    mode_b = "v066b" in tape_name.lower()
     code = open(code_bin, "rb").read()
-    boot = open(code_bin and boot_bin, "rb").read()
+    boot = b""
+    if not mode_b:
+        boot = open(code_bin and boot_bin, "rb").read()
     # the rebuilt sizes: engine 13210; boot may be the 2.5 rebuild (5897),
     # the old-crt0 rebuild (5521) or the shipped v0.6.4 binary (5137) -
     # guard against one-byte shifts only (the v0.5.6 lesson)
     assert len(code) == 13210, f"engine is {len(code)} B, want 13210"
-    assert len(boot) in (5137, 5521, 5897), \
+    assert mode_b or len(boot) in (5137, 5521, 5897), \
         f"boot is {len(boot)} B, want 5137/5521/5897"
     os.makedirs(out_dir, exist_ok=True)
 
     # the shell block (FULL, first on tape)
-    prog = build_loader_lines()
+    prog = build_loader_lines_b() if mode_b else build_loader_lines()
     core = bytearray(tb.sysvars()) + prog
     assert PROG_SZ_OK(len(core))
     img = tb.make_full(bytes(core))
@@ -119,7 +157,11 @@ def main():
 
     blocks = []
     blocks.append(("RTLOAD01", tb.zx_name_record("RTLOAD01") + img))
-    blocks.append(("RTBOOT1M", tb.zx_name_record("RTBOOT1M") + boot_img))
+    if mode_b:
+        # no RTBOOT1M block: the shell LOADs RTBASE16 directly
+        pass
+    else:
+        blocks.append(("RTBOOT1M", tb.zx_name_record("RTBOOT1M") + boot_img))
 
     for i, (nm, model_file) in enumerate(tb.RT_TOPICS):
         model = open(os.path.join(models_dir(), model_file + ".bin"), "rb").read()
@@ -132,8 +174,9 @@ def main():
     tape = b"EO81" + b"".join(tb.wrap_eo81(nm, d) for nm, d in blocks)
     out = os.path.join(out_dir, tape_name)
     open(out, "wb").write(tape)
-    print(f"RTLOAD01 full={len(img)} B, RTBOOT1M={len(boot_img)} B")
-    print(f"{out}: {len(tape)} B, {len(blocks)} blocks (REBUILT v0.6.6 engine)")
+    print(f"RTLOAD01 full={len(img)} B, RTBOOT1M={'NONE (B-mode)' if mode_b else len(boot_img)}")
+    print(f"{out}: {len(tape)} B, {len(blocks)} blocks "
+          f"({'bootless B-mode' if mode_b else 'REBUILT v0.6.6 engine'})")
 
 
 def PROG_SZ_OK(n):

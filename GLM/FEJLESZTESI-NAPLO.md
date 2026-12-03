@@ -382,3 +382,47 @@ teszttel:
 - Ha a v066A sem jó a valodi gepen: kovetkezo kandidatus a 2.5-ös
   codegen a say()/hal_putchar útvonalon (-O1/-O2 ujraforditas), vagy
   diagnosztikai byte-patch a logo masodik sora elotti elso hívásra.
+
+## v066B: boot nelkuli lanc + PAUSE 0 (2025-, fagy-nyomozas 3. kor)
+
+- **Donto bizonyitek - a boot felmentve:** a v065.4-es (valodi gepen MUKODO)
+  es a fagyo v066A kazetta RTBOOT1M blokkja bajtonkent OSSZEHASONLITVA:
+  **0 eltérés (15897 bajt)**. A shell (RTLOAD01) csak 213 bajtban ter el,
+  mind szoveg/banner. A boot-binaris tehat NEM a bunoS.
+- **Szim-mutermek, LEZARVA (masodik kor):**
+  1. A boot altint-blobja a szimban a 0x7A59-es FRAMES-spinben ragad
+     (az elso NMI-ra var); a blob-hivas NOP-olasaval a boot LEFUT es
+     a getchar-gatenel EL.
+  2. Az UJ motor crt0-ja (z88dk 2.5 zx81_altint) a 0x40F2-es FRAMES-spinben
+     ragad - szinten elso-NMI-varakozas. A REGI motor (v065.4) a 0x7A59-es
+     blob-spinben. Mindketto a szimulator kapuzott-NMI modelljeben nem
+     tuszkodik ki; valosi HW-n a v064-ben atmentek -> a szim NEM dantobiro
+     az NMI-varakozasoknal.
+  3. A RUN-gepeles 0xFFFF-es sysvars-mutermike a KONTROLLAL (pioco-0.6.p,
+     valosi gepen bevalt) is megvan -> a romsim RUN/INPUT utanzasa
+     megbizhatatlan (a korabbi kontroll-kerdes ezzel LEZARVA).
+- **PAUSE token javitas:** a korabbi jegyzet PAUSE=0xF1-et mondott - HIBAS,
+  a 0xF1 a LET. Ket fuggetlen forrasbol igazolva: a kutatas/zx81.rom
+  kulcsszo-tablaja ES a Wikipedia ZX81 karakterkeszlet-tablaja (a sorok
+  egyeznek a valosi gepen bevalt tokenjeinkkel: INPUT=0xEE, LOAD=0xEF,
+  USR=0xD4, THEN=0xDE, IF=0xFA...): **PAUSE = 0xF2** (LIST=0xF0, LET=0xF1,
+  PAUSE=0xF2, NEXT=0xF3, POKE=0xF4, PRINT=0xF5).
+- **UJ kasszeta GLM_v066B_RT16_TOPICS.t81** (boot NELKUL, 15 blokk, verify OK,
+  md5 518c1dc953edd105838b0b37dbc22811):
+  - a shell NEM tolti az RTBOOT1M-et: egyenesen LOAD "RTBASE16" -> ha
+    valasol, a boot-logo/kerdeses resz volt a kornyezeti bunoS; ha nem,
+    az UJ motor 2.5-os crt0/altint indulasa a kovetkezo gyanusitott
+    (kovic: -O1 ujraforditas -> v066C).
+  - a shell INPUT C gate LECSERELOVE a felhasznalo kererearasara:
+    **PAUSE 0** (`F2 7E 00 00 00 00 00` = barmely billentyure tovabblep;
+    a PAUSE 4e4 ervenytelen lenne >32767, igy egyertelmuen PAUSE 0).
+  - a motor app16.c forrasszintu initje (chat.greedy=0, chat.max_new=72)
+    garantalja, hogy profil-kerdesek NELKUL is valaszol.
+  - byte-ellenorzes: a shell 6 sora kidekodolva pontos (REM + 3 PRINT +
+    PAUSE 0 + LOAD "RTBASE16"), 0x76 csak sorszarvan, 0xF1 sehol.
+  - Epites: `python3 tools/v066build.py build16/rtchat16.bin \
+    build16/boot16_v064.bin zx81/16k GLM_v066B_RT16_TOPICS.t81`
+    (a "v066b" nev B-modot kapcsal: nincs boot blokk).
+- Tesztelelesi eloiras: a kovetkezo valosi teszt ELKAPCSOLAS-BEKAPCSOLASSAL
+  kezdodjon (power-cycle), mert a gep allapota magyarazhatja a
+  v065.4-vs-most paradoxont.

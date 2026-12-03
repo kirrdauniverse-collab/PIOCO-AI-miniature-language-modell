@@ -56,3 +56,14 @@ javaslatait rendeli a mostani kódhoz. Minden sor: hol van a megoldás,
   felhasználónak azonnal válaszoló v066-ja lesz;
   `GLM_v066o_RT16_TOPICS.t81` = ÚJ motor + régi-crt0 boot (tartalék).
 - Kovetkezo: a v066A valódi gépi tesztje; ha jó → fazis-3 (RAMTOP + LD SP).
+- **v066B (legfrissebb, tesztes):** a boot felmentve (RTBOOT1M bajt-azonos a
+  mukodo v065.4-essel, 0 eltérés 15897 bajton) -> UJ kasszeta BOOT NELKUL:
+  a shell INPUT C helyett PAUSE 0 (barmely billentyu tovabblep) es egyenesen
+  LOAD "RTBASE16"; 15 blokk, verify OK,
+  md5 518c1dc953edd105838b0b37dbc22811. Ha valasol -> a boot/logo/kornyezet
+  volt a bunoS; ha nem -> az UJ motor 2.5-os crt0/altint indulasa a gyanus
+  (kovetkezo lepes: -O1 ujraforditas -> v066C). Teszt elott KOTELEZO a
+  power-cycle (kikapcs-bekapcs).
+- PAUSE token javitas: PAUSE = 0xF2 (a 0xF1 a LET!) - ROM tabla + Wikipedia
+  igazolassal; a shell PAUSE 0 bajtsora: F2 7E 00 00 00 00 00.
+- Kovetkezo: a v066B valosi gepi tesztje; ha jo -> fazis-3 (RAMTOP + LD SP).
