@@ -1,16 +1,22 @@
 # -*- coding: utf-8 -*-
 """rt_chat_gen Z80 harness az UJRAEPITETT (z88dk 2.5) motorhoz.
-Cimek a rtchat16m.map-bol: model=$7134, chat=$715C, rt_chat_gen=$6628.
-A kod 0x4082-tol toltodik (13210 B), a blob M = 0x4009+116+len(code)+83.
+v066C: a motor most mar a main() elejen CALL $7A40 (ALTINT_ON, IX=$7AC9)
+- a feher-kep javitas; a gen-ut szamara ignoralhato, a harness a gen-t
+kozvetlenul hivja. Cimek a rtchat16_v066c.map-bol:
+model=$7130, chat=$7158, rt_chat_gen=$6624.
+A kod 0x4082-tol toltodik (13206 B), a blob M = 0x4009+116+len(code)+83.
+LEPSZ-PLAFON: a teljes 72-token valasz ~19.7 millio Z80 lepes a 32x32-es
+szorzassal (l_small_mul) - az 5M-os plafon TUL ALACSONY volt (a regi
+zold futas magasabb plafonnal futott); most 60M.
 """
 import sys
 sys.path.insert(0, "/workspace/GLM/eszkozok")
 from romsim import Z80
 
 TAPE = "/workspace/GLM/zx81/16k/GLM_v065_4_RT16_TOPICS.t81"
-CODE = "/tmp/rebuild/rtchat16"          # az uj binaris (org 0x4082)
+CODE = "/workspace/GLM/build16/rtchat16_v066c.bin"  # v066C motor (org 0x4082)
 
-MODEL, CHAT, GEN = 0x7134, 0x715C, 0x6628
+MODEL, CHAT, GEN = 0x7130, 0x7158, 0x6624
 VOCAB, CTX, EMB, H1, H2, TEMP_SH = 48, 8, 8, 4, 0, 2
 
 def blob_from_tape():
@@ -74,7 +80,7 @@ def main():
     c.PC = 0x5200; c.SP = 0x7E80
     steps = 0
     try:
-        while not c.halted and steps < 5_000_000:
+        while not c.halted and steps < 60_000_000:
             c.step(); steps += 1
     except Exception as e:
         print(f"KIVETEL: {e} PC=0x{c.PC:04X} SP=0x{c.SP:04X} steps={steps}")

@@ -97,20 +97,29 @@ def build_loader_lines():
 
 
 def build_loader_lines_b():
-    """v066B shell: NO boot chain, NO INPUT gate. PAUSE 0 waits for any
+    """v066B/C shell: NO boot chain, NO INPUT gate. PAUSE 0 waits for any
     key (token 0xF2 = PAUSE, verified; FP(0) = 5 zero bytes), then the
     next line LOADs the engine's first block, whose own line 2
-    (IF USR 16514=1 THEN LOAD ...) chains the rest of the tape."""
+    (IF USR 16514=1 THEN LOAD ...) chains the rest of the tape.
+
+    v066C FIX: the number literal MUST start with a digit character
+    ('0' = 0x1C). The ROM's runtime expression parser SCANNING ($0F55)
+    only enters S-STK-DEC ($106F) on a digit char; a bare 0x7E falls
+    through to S-FUNCT (SUB +C4; JR C,REPORT-C) -> REPORT C Nonsense.
+    Canon: F2 1C 7E 00 00 00 00 00 (token + '0' + marker + FP(0)).
+    The v066B line was F2 7E 00 00 00 00 00 - the missing 0x1C made the
+    shell abort with REPORT C instead of waiting for a key. (The same
+    digit+marker+FP recipe zx_digits()+0x7E+zx_fp() uses everywhere.)"""
     lines = []
 
     def add(body):
         lines.append((bnum(len(lines) + 1), llen(body), body, bytes([NL])))
 
     add(bytes([REMB]) + zx_text("PICO AI GLM SHELL LOADER"))
-    add(bytes([PRINT_]) + zx_quoted("PICO AI V066B IS LOADING"))
+    add(bytes([PRINT_]) + zx_quoted("PICO AI V066C IS LOADING"))
     add(bytes([PRINT_]) + zx_quoted("MINIATURE AI MODEL FOR 16K"))
     add(bytes([PRINT_]) + zx_quoted("PRESS PLAY THEN ANY KEY"))
-    add(bytes([PAUSEB, 0x7E, 0, 0, 0, 0, 0]))   # PAUSE 0: wait any key
+    add(bytes([PAUSEB, 0x1C, 0x7E, 0, 0, 0, 0, 0]))  # PAUSE 0: '0'+marker+FP(0)
     add(bytes([LOADB, QUOTE]) + tb.zx_name("RTBASE16") + bytes([QUOTE]))
     prog = b"".join(h + l + b + n for h, l, b, n in lines) + bytes([NL])
     return prog
@@ -130,15 +139,18 @@ def boot_chain_payload(boot_bin):
 def main():
     code_bin, boot_bin, out_dir = sys.argv[1:4]
     tape_name = sys.argv[4] if len(sys.argv) > 4 else "GLM_v066_RT16_TOPICS.t81"
-    mode_b = "v066b" in tape_name.lower()
+    # bootless shell mode: v066B (the first bootless variant, broken
+    # PAUSE line) and v066C (fixed PAUSE + engine-side blob install)
+    mode_b = any(t in tape_name.lower() for t in ("v066b", "v066c"))
     code = open(code_bin, "rb").read()
     boot = b""
     if not mode_b:
         boot = open(code_bin and boot_bin, "rb").read()
-    # the rebuilt sizes: engine 13210; boot may be the 2.5 rebuild (5897),
+    # the rebuilt sizes: engine 13206 (v066C: CALL $7A40 in main,
+    # -4 B vs the v066 13210); boot may be the 2.5 rebuild (5897),
     # the old-crt0 rebuild (5521) or the shipped v0.6.4 binary (5137) -
     # guard against one-byte shifts only (the v0.5.6 lesson)
-    assert len(code) == 13210, f"engine is {len(code)} B, want 13210"
+    assert len(code) == 13206, f"engine is {len(code)} B, want 13206"
     assert mode_b or len(boot) in (5137, 5521, 5897), \
         f"boot is {len(boot)} B, want 5137/5521/5897"
     os.makedirs(out_dir, exist_ok=True)

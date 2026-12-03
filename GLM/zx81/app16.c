@@ -624,13 +624,21 @@ int main(void)
     int restored, i;
     char cmd;
 
-    /* v0.5.5: same display re-assert as the boot (see boot16.c); the
-     * real FAST fix lives in the builder: CDFLAG $403B = 0x40 in every
-     * image header, so a loaded machine stays SLOW (see t81build16.py). */
+    /* v0.6.6 FIX (v066C): the shipped v0.5.x engine began main() with
+     * CALL $7A40 (ALTINT_ON): the register-preserving NMI chain that
+     * sets IY=$4000, calls SLOW and - decisively - installs IX=$7AC9
+     * (the blob's own display-line routine). The ROM's NMI handler
+     * ($0066) ends in JP (IX); the previous 'ld ix,$4000' LEFT IX
+     * POINTING AT THE SYSVARS, so on real hardware the very first NMI
+     * after main() started jumped into 0x4000 and executed sysvar bytes
+     * -> the white-screen freeze. In the bootless v066B chain nothing
+     * re-installed the blob after the tape LOAD (the boot used to do
+     * it), so the rebuilt engine poisoned IX itself. CALL $7A40 is the
+     * exact proven shipped-engine sequence (SLOW_SEQ in
+     * t81check16_v05.py: CD 40 7A ...); the blob is present at $7A40 in
+     * every SHORT block image (build_image pads + copies it). */
 #asm
-    ; -IXIY swap: assembles as LD IY,4000h = the ROM sysvar base
-    ld ix, $4000
-    call $0F2B           ; SLOW: enable the continuous NMI display
+    call $7A40           ; ALTINT_ON: IY=$4000, SLOW, IX=$7AC9
 #endasm
 
     rt_charset_init();

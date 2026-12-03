@@ -67,3 +67,22 @@ javaslatait rendeli a mostani kódhoz. Minden sor: hol van a megoldás,
 - PAUSE token javitas: PAUSE = 0xF2 (a 0xF1 a LET!) - ROM tabla + Wikipedia
   igazolassal; a shell PAUSE 0 bajtsora: F2 7E 00 00 00 00 00.
 - Kovetkezo: a v066B valosi gepi tesztje; ha jo -> fazis-3 (RAMTOP + LD SP).
+
+## v066C allapot (a feher-kep hiba ket oka javitva)
+
+1. **PAUSE 0 szamjegy-hiba:** a v066B shell `F2 7E ...` sora hianyos volt -
+   a '0' szamjegy-bajt (0x1C) kotelezo (SCANNING csak szamjegyre indul el;
+   meztelen 0x7E -> REPORT C). Javítva: `F2 1C 7E 00 00 00 00 00`.
+2. **Feher kep fo oka - az IX mergelse:** az ujraepitett motor main()-je
+   `ld ix,$4000`-et csinalt (es nem hivta az ALTINT_ON-t), igy a SLOW
+   gepen az elso NMI a `JP (IX)` miatt a sysvar-teruletre ugrott ->
+   osszeomlas FAST-ban -> orok feher kep. A bevalt v0.5.x motor `CALL
+   $7A40`-tal kezdte a main()-t (minden v064 blokkban 1 elofordulas;
+   az uj buildben 0 volt!) - visszaallitva (IX=$7AC9).
+3. Uj motor: 13206 B (CALL $7A40 a main elejen), harness zold
+   (n=72, SP=$7E78, ~19.7M lepes - a lepes-plafon 5M->60M).
+4. Uj kasszeta: `zx81/16k/GLM_v066C_RT16_TOPICS.t81` (15 blokk, verify OK,
+   md5 351083bbc9388c75a4fc255384108ba2), boot nelkuli lanc, javitott
+   PAUSE 0-val. build_all 9/9 zold (utolso lepes a harness).
+5. Teszt: power-cycle; a PAUSE/LOAD alatti feher kep ELVARHATO (~1.5-2 perc);
+   utana "you>" prompt es valasz.

@@ -19,18 +19,23 @@ echo "== 5/7 RTLOAD01 shell betöltő + v065 kazetta (RAMTOP-előkészítés) ==
 python3 tools/rtlbuild.py
 python3 tools/t81verify.py zx81/16k/GLM_v065_RT16_TOPICS.t81
 
-echo "== 6/7 v066 kazetta az újraépített motorral (z88dk rebuild, javított app16.c) =="
-python3 tools/v066build.py build16/rtchat16.bin build16/boot16.bin zx81/16k
+echo "== 6/9 v066 kazetta az újraépített motorral (z88dk rebuild, javított app16.c) =="
+python3 tools/v066build.py build16/rtchat16_v066c.bin build16/boot16.bin zx81/16k
 python3 tools/t81verify.py zx81/16k/GLM_v066_RT16_TOPICS.t81
 
-echo "== 7/7 v066 izoláló kazetták (valódi-gepi fagy: RÉGI boot + UJ motor) =="
-python3 tools/v066build.py build16/rtchat16.bin build16/boot16_v064.bin zx81/16k GLM_v066A_RT16_TOPICS.t81
+echo "== 7/9 v066 izoláló kazetták (valódi-gepi fagy: RÉGI boot + UJ motor) =="
+python3 tools/v066build.py build16/rtchat16_v066c.bin build16/boot16_v064.bin zx81/16k GLM_v066A_RT16_TOPICS.t81
 python3 tools/t81verify.py zx81/16k/GLM_v066A_RT16_TOPICS.t81
-python3 tools/v066build.py build16/rtchat16.bin build16/boot16_oldcrt0.bin zx81/16k GLM_v066o_RT16_TOPICS.t81
+python3 tools/v066build.py build16/rtchat16_v066c.bin build16/boot16_oldcrt0.bin zx81/16k GLM_v066o_RT16_TOPICS.t81
 python3 tools/t81verify.py zx81/16k/GLM_v066o_RT16_TOPICS.t81
 
-echo "== 8/8 v066B kazetta (boot NELKUL + PAUSE 0 - a fagy-nyomozas dontolepes) =="
-python3 tools/v066build.py build16/rtchat16.bin build16/boot16_v064.bin zx81/16k GLM_v066B_RT16_TOPICS.t81
+echo "== 8/9 v066B kazetta (boot NELKUL + PAUSE 0 - a fagy-nyomozas dontolepes) =="
+python3 tools/v066build.py build16/rtchat16_v066c.bin build16/boot16_v064.bin zx81/16k GLM_v066B_RT16_TOPICS.t81
 python3 tools/t81verify.py zx81/16k/GLM_v066B_RT16_TOPICS.t81
+
+echo "== 9/9 v066C kazetta (javított PAUSE 0 + motor oldali NMI-blob install) =="
+python3 tools/v066build.py build16/rtchat16_v066c.bin build16/boot16_v064.bin zx81/16k GLM_v066C_RT16_TOPICS.t81
+python3 tools/t81verify.py zx81/16k/GLM_v066C_RT16_TOPICS.t81
+python3 tools/harness_v066.py
 
 echo "OK: minden lépés hibátlanul lefutott."

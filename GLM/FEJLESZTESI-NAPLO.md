@@ -426,3 +426,69 @@ teszttel:
 - Tesztelelesi eloiras: a kovetkezo valosi teszt ELKAPCSOLAS-BEKAPCSOLASSAL
   kezdodjon (power-cycle), mert a gep allapota magyarazhatja a
   v065.4-vs-most paradoxont.
+
+## v066C: a feher kep ket oka megtalalva es javitva
+
+**Felhasznaloi jelentes (v066B):** "Szep feher kepet kaptam... total kiakadt
+a betoltos utan azonnal... A REM sor ep, tehat a toltes eleje biztos jo."
+
+### 1. hiba: a PAUSE 0 sorban hianyzott a szamjegy-bajt (biztosito javitas)
+
+A v066B shell PAUSE sora `F2 7E 00 00 00 00 00` volt - HIANYZIK belole a
+'0' szamjegy-karakter (0x1C). A ROM bizonyiteka (Logan & O'Hara listing):
+a futasideju kifejezes-elemzo SCANNING ($0F55) csak SZAMJEGY-karakterre
+(0x1C-0x25) agazik az S-STK-DEC ($106F) szam-beolvasoba (vagy '.'-re,
+0x1B -> S-DECIMAL); a meztelen 0x7E-markerre a S-FUNCT ag jut
+(`SUB +C4; JR C,REPORT-C` - 0x7E < 0xC4 -> **REPORT C Nonsense**). A kanonikus
+alak: szamjegy(ek) + 0x7E + 5 FP-bajt (ugyanigy irja a usrlines a 16514-et:
+zx_digits+0x7E+zx_fp). Javitas: `F2 1C 7E 00 00 00 00 00`.
+Ez a hiba REPORT C-t adott volna (nem feher kepet) - de a sor igy is
+kotelezoen javitandora bizonyult.
+
+### 2. hiba (a feher kep fo gyanusitottja): a motor mergelte az IX-et
+
+- A ROM NMI-lanca: `0066 NMI: ... 006F NMI-CONT: ... JP (IX)` - a kijelzo-vonal
+  rajzolas az IX altal mutatott rutinra tortenik (friss gepen a ROM sajat
+  $0281/$028F; a mi ALTINT_ON blobunk sajat $7AC9-es rutinja).
+- A kiszallitott, valodi gepen BEVALT v0.5.x motor main()-je az ELEJEN
+  hivta az ALTINT_ON-t: `CALL $7A40` (a t81check16_v05.py SLOW_SEQ
+  `CD 40 7A ...` ellenorzes bizonyitja; a v064 kazetta Minden blokkjaban
+  pontosan 1 elofordulas).
+- A z88dk 2.5-os UJRAEPITETT motor (v066/v066A/v066B) ETTOL ELFERTOZETT:
+  a main() eleje `ld ix,$4000` + `call $0F2B` volt - az `ld ix,$4000`
+  az IX-et a sysvar-teruletre mutatta, ES a blob-install hianyaban a
+  SLOW gep valos HW-n az elso NMI-nal a `JP (IX)` a $4000-re ugrott,
+  ahol sysvar-bajtokat hajtott vegre -> osszeomlas FAST-ban -> **orok feher
+  kep**. Bajtszintu igazolas: a build16/rtchat16.bin (13210 B) egyetlen
+  `CD 40 7A` bajtsort sem tartalmaz.
+- A boot nelkuli v066B lancban raadasul senki sem installalta a blobot:
+  az eddigi Minden lanc boot-tal indult, a boot tette meg; igy a motor
+  valos HW-n soha nem futott boot nelkul.
+- **Javitas (app16.c):** a main() eleji #asm most a bevalt szekvencia:
+  `call $7A40` (ALTINT_ON: IY=$4000, SLOW, IX=$7AC9) - a $7A40-es blob
+  minden SHORT blokkkepben benne van (build_image), a main() futasakor
+  mar betoltve.
+
+### Az uj motor + kasszeta
+
+- Forditas (azonos recept, mint a v066): `zcc +zx81 -vn -O3 -startup=2 -m
+  -o rt_v066c -DRT_MAX_VOCAB=48 -DRT_MAX_CTX=8 -DRT_MAX_EMB=16 -DRT_MAX_HID=48
+  -DRT_APP_MODEL_MAX=10240 -DRT_MEM_MAX=6 -DRT_JOURNAL_MAX=8 -DRT_LINE_MAX=64
+  -I$ENG app16.c hal_zx81.c rt_charset.c rt_model.c rt_engine.c rt_chat.c`
+  -> **13206 B** (org $4082), map: model=$7130, chat=$7158, rt_chat_gen=$6624,
+  main=$4F31; a CALL $7A40 a mainben abs $4F34-nel.
+- **Z80 harness (tools/harness_v066.py, cimek az UJ mapbol):** zold -
+  steps=19 698 912, HL(n)=72, SP=$7E78, tiszta HALT. Megjegyzes: a teljes
+  72-token valasz ~19.7M lepes (l_small_mul); a regi 5M-os lepes-plafon
+  tul alacsony volt -> 60M-ra emelve, a binaris utvonal a repobeli
+  build16/rtchat16_v066c.bin-re allitva.
+- **UJ kasszeta GLM_v066C_RT16_TOPICS.t81** (boot nelkuli B-mod, 15 blokk,
+  verify OK, md5 351083bbc9388c75a4fc255384108ba2): javitott PAUSE-sor
+  (`F2 1C 7E 00 00 00 00 00`, a hibas `F2 7E` forma sehol) + az uj motor
+  mind a 14 blokkban (CALL $7A40 mindenkepp jelen, ellenorizve).
+- build_all.sh: minden v066-lepes az uj motorral + 9/9 v066C lepes +
+  harness futtatas; teljes futtas 9/9 zold.
+- Teszteloiras: power-cycle, LOAD "" -> RUN -> PLAY -> barmely billentyu.
+  A PAUSE alatt es a LOAD alatt a kep FEHER - az NEM hiba (FAST/LOAD alatt
+  a kijelzo-generator kikapcsol); ~1.5-2 perc utan a gepnek vissza kell
+  jonnie a kepernyore es a "you>" promptra.
