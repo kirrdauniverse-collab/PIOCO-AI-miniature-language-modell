@@ -39,6 +39,12 @@ ellenőrizhető gép nélkül is.
     tanulás, irodalom, film, programozás, csillagászat, ASCII-rajz, vers.
   - Tervezés: a RAMTOP/felső-memória terv (`RTLOAD01`, v066-os `LD SP` +
     tartószóna) a [`docs/fazis-3-ramtop.md`](docs/fazis-3-ramtop.md) alatt.
+- **`zx81/16k/GLM_v066G_RT16_TOPICS.t81`** — **a legfrissebb, ajánlott változat**
+  (v066G): a "nem válaszol" gyökerét javítja (a tudásblobok charset-fejlécének
+  0x0D/0x0A ellentmondása → a modell most **betölt és válaszol a szimulátorban**),
+  a boot "grafikus karakter/kerdőjel" tünetet megszünteti (recall/state fix),
+  az INPUT-kérés helyett PAUSE 0 kapu. 16 blokk, verify OK. Részletek:
+  `FEJLESZTESI-NAPLO.md` (v066G fejezet) és `docs/STATUS-GLM.md`.
 - Az előző, v064-es változat is megmarad: `zx81/16k/GLM_v064_RT16_TOPICS.t81`.
 - Blokkonkénti sima `.p` gyorsbetöltők is készülnek: `zx81/16k/GLM_v064_rt16_*.p`.
 

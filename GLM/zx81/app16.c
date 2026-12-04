@@ -386,13 +386,21 @@ static void memory_scan(const char *s)
         event_add(EV_SAD);
 }
 
+/* v0.6.6G FIX: a 2.5-os sccz80 stack-relativ lokaljaival a
+ * 'newest < 0 -> return' vegyeles bizonyitan nem lepett ki ures
+ * allapotnal (minden O-szinten), es az ew[t] index nem volt
+ * vedeett: garbage allapotnal t akar 255 is lehetett -> wild
+ * say() ROM-bajtokat nyomtatott (a 'grafikus karakter + kerdojel'
+ * tunet). Ezert: (1) statikus lokalok, (2) t < 1 || t > 5 vedelem
+ * (t == 0 -> ew[0] == NULL, az is wild say lenne). */
 static void recall_print(void)
 {
     static const char *ew[6] = {0, "faj a fejem", "orom",
                                 "szomorusag", "faradsag", "szerelem"};
-    int i, newest = -1;
-    rt_u8 age;
+    static int i, newest;
+    static rt_u8 t, age;
 
+    newest = -1;
     for (i = 0; i < EV_MAX; i++)
         if (b[EV_OFF + i * 2] &&
             (newest < 0 ||
@@ -401,12 +409,15 @@ static void recall_print(void)
             newest = i;
     if (newest < 0)
         return;
+    t = b[EV_OFF + newest * 2];
+    if (t < 1 || t > 5)      /* EW-vedelem: garbage allapotnal neha */
+        return;
     age = (rt_u8)((now & 255) - b[EV_OFF + newest * 2 + 1]);
     if (age > 14)
         say("emlek: mar elmult\n");
     else {
         say("emlek: ");
-        say(ew[b[EV_OFF + newest * 2]]);
+        say(ew[t]);
         say(" (");
         say_int(age);
         say(" napja)\n");
@@ -617,6 +628,11 @@ static void state_default(void)
     b[2] = '2';
     b[3] = 2;
     b[33] = 2;
+    /* v0.6.6G FIX: az uname-nek (b[4..11]) szokoz kell: ures
+     * allapotnal uname[0] == 0 volt, a main 'uname[0] != " "'
+ * aga miatt pedig lefutott a recall_print az ures b[]-vel. */
+    for (i = 0; i < 8; i++)
+        b[4 + i] = ' ';
 }
 
 int main(void)

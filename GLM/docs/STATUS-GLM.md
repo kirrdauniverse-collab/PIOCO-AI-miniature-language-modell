@@ -129,3 +129,22 @@ javaslatait rendeli a mostani kódhoz. Minden sor: hol van a megoldás,
   12/12 zold.
 - B-terv (elokeszitve): a kiszallitott 13542 B motor $63D3-as SP-leakjenek
   bajt-patchje, ha a valos gep ujra fagyna.
+
+## v066G allapot (a legfrissebb - SZIMBEN VALASZOL)
+
+- **A "nem valaszol" gyokere megtalalva (adathiba):** a models16_v05
+  blobok charset[0] bajtja 0x0D ('\r'), a tanitas '\n' (0x0A)
+  szemantikaju -> rt_model_load -6-tal elutasitotta a modellt ->
+  ures modell -> 0 emit -> azonnali "you>". Javitas: a 0. pozicioban
+  '\n' es '\r' egyenerteku (engine/rt_model.c).
+- **A "grafikus karakter / kerdojel" boot-tunet javitva:** recall_print
+  EW-tikus-vedelem + state_default uname-szokozok (zx81/app16.c).
+- **romsim.py Z80 OR/XOR/AND Z-flag hiba javitva** - ez hozta a hamis
+  -6-ot a szimben (a "2.5-os sccz80 fehreforditasa" gyanu teves volt).
+- **Uj kasszeta: zx81/16k/GLM_v066G_RT16_TOPICS.t81** (16 blokk, verify
+  OK, V066G verzioszoveg, motor 12778 B, modell-blob @0x72BA).
+- **Szim-eredmeny:** boot tiszta ("tinyllm v0.6.6" + "udv! /help"),
+  rt_model_load = 0, **115 emit / 3 generalt valasz**, prompt vissza -
+  nincs feher kep, nincs fagyas.
+- **Kovetkezo: valosi gepi teszt** (power-cycle, Load "" RUN, barmely
+  billentyu a PAUSE 0 kapun); ha jo -> fazis-3 (RAMTOP + LD SP).

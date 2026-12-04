@@ -185,9 +185,9 @@ class Z80:
         elif op == 1: r = a + x + c0; self.flg8(r, r > 0xFF, pv=(((r ^ a) & (r ^ x)) & 0x80) != 0, h=(a ^ x ^ r ^ c0) & 0x10 != 0, n=False); self.A = r & 0xFF
         elif op == 2: r = a - x; self.flg8(r, a < x, pv=(((r ^ a) & (a ^ x)) & 0x80) != 0, h=(a ^ x ^ r) & 0x10 != 0, n=True); self.A = r & 0xFF
         elif op == 3: r = a - x - c0; self.flg8(r, a < x + c0, pv=(((r ^ a) & (a ^ x)) & 0x80) != 0, h=(a ^ x ^ r ^ c0) & 0x10 != 0, n=True); self.A = r & 0xFF
-        elif op == 4: r = a & x; self.F = (r & (FS | FZ | F5 | F3)) | FH; self.A = r
-        elif op == 5: r = a ^ x; self.F = r & (FS | FZ | F5 | F3); self.A = r
-        elif op == 6: r = a | x; self.F = r & (FS | FZ | F5 | F3); self.A = r
+        elif op == 4: r = a & x; self.F = (r & (FS | F5 | F3)) | FH | (FZ if r == 0 else 0) | (FPV if SPAR[r & 0xFF] else 0); self.A = r
+        elif op == 5: r = a ^ x; self.F = (r & (FS | F5 | F3)) | (FZ if r == 0 else 0) | (FPV if SPAR[r & 0xFF] else 0); self.A = r
+        elif op == 6: r = a | x; self.F = (r & (FS | F5 | F3)) | (FZ if r == 0 else 0) | (FPV if SPAR[r & 0xFF] else 0); self.A = r
         else:
             r = a - x
             self.F = ((FZ if (r & 0xFF) == 0 else 0) | (r & (FS | F5 | F3)) |

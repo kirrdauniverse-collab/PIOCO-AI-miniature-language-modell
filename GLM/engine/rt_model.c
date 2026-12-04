@@ -58,9 +58,30 @@ int rt_model_load(rt_model *m, const rt_u8 *buf, long len)
     if (h.vocab != RT_CHARSET_LEN)
         return -5;
 
-    for (i = 0; i < RT_CHARSET_LEN; i++)
-        if (p[28 + i] != (rt_u8)RT_CHARSET[i])
+    /* v0.6.6G FIX: a models16_v05 class-G blobok (base_g + 13 tema) a
+     * charset 0. bajtjara '\r'-t (0x0D) visznek, a tanitas viszont '\n'
+     * (0x0A) szemantikaval tortent (rtcharset.py NEWLINE = IDX["\n"] = 0,
+     * es pack.py a CHARSET-vel epitette a tokentablát). A kettő ugyanaz a
+     * "soremels" fogalom, csak a fejeck bajtja mas. A szallitott v064 az
+     * 1.8-as z88dk (félre)forditásával ment at ezen a szigorú ellenőrzésen;
+     * a 2.5-os helyesen hasonlit, es elutasitja a modellt (-6) -> a modell
+     * nem toltodik be -> az app nem valaszol. Itt a 0. pozicioban a '\n'
+     * es '\r' egyenerteku. */
+    /* v0.6.6G FIX 2: a 2.5-os sccz80 a char (rt_u8) lokalisokat DEC SP/POP/
+     * PUSH tancba forditja, es az i==0 flag-erzekeny elagazasa elcsuszik -
+     * a szimben igazolva: i=0-nal is a compare-ag futott le -> hibasan -6.
+     * int (16 bites verem-rekesz) temporariusokkal a codegen megbizhato. */
+    for (i = 0; i < RT_CHARSET_LEN; i++) {
+        int wantc = (unsigned char)RT_CHARSET[i];
+        int gotc = (unsigned char)p[28 + i];
+
+        if (wantc != gotc) {
+            if (i == 0 && (wantc == '\n' || wantc == '\r') &&
+                (gotc == '\n' || gotc == '\r'))
+                continue;
             return -6;
+        }
+    }
 
     need = rt_model_size(&h);
     if (need > len) /* len is the BUFFER capacity (fixed-address blobs

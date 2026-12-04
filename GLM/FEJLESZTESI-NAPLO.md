@@ -645,3 +645,48 @@ kiusztatva balra, ket vastag fekete csik" (C); "semmi se valtozott" (D);
 - A kiszallitott 13542 B motor SP-leakje ($63D3 matmul ciklus, iteracionkent
   8 B, RET 0x0000 - sp_leak.py valos reproduce-vel) bajt-patchje a kovetkezo
   izolacios lepes; igy a teljes 2.5-os toolchain-kockazat kikapcsolhato.
+
+## v066G: a "nem valaszol" GYOKERE (adathiba) + a boot-tunetek javitasa - a szim VALASZOL
+
+**Gyoker 1 - ADATHIBA (a felhasznalo "nem valaszol / azonnal you>" tunete):**
+a `models16_v05/` class-G blobok (base_g + 13 tema, 1030 B) charset[0]
+bajtja **0x0D** (`'\r'`), a tanitas viszont `'\n'` (0x0A) szemantikaval
+tortent (`training/rtcharset.py`: NEWLINE = IDX["\n"] = 0). A C-oldal
+`RT_CHARSET="\n abc..."` -> az rt_model_load szigoru charset-ellenorzese
+**-6-tal elutasitotta minden blokk modelljet** -> ures modell -> 0 emit ->
+a felhasznalo akkor kapott "you>"-t, hogy a generacio el sem indult.
+A szallitott v064 csak azert ment at, mert az 1.8-as z88dk fehreforditotta
+az ellenorzest; a 2.5-os helyesen hasonlit, es felszinre hozta a lappango
+adathibat. Javitas: a 0. pozicioban `'\n'` es `'\r'` egyenerteku
+(`engine/rt_model.c`), a blobok ujrageneralasa helyett mindefelhez jo.
+
+**Gyoker 2 - SZIMULATOR-HIBA (tobb kornyomozasi tevut lezarasa):**
+a v066G szim elejen a modell -6-tal elutasitva TUNTEJT - a DEEP-trace
+utasitas-szintu nyomkovesevel kiderult, hogy a `romsim.py` Z80
+**OR/XOR/AND utasitasai nem allitottak be a Z flaget nulla eredmeny nel**
+(`F = r & (FS|FZ|F5|F3)` - a Z bit a 6-os bitre villant, nem a nullara).
+A sccz80 altal generalt `LD A,D / OR E / OR H / OR L / JR NZ` (i==0 teszt)
+mintara ez minden 'i==0' elagazast rossz agra terelt. **A korabban
+feltetelezett "2.5-os sccz80 fehreforditja a charset-ellenorzest" TEVES
+volt** - a forras jo volt, a szim hazudott. Javitas: `eszkozok/romsim.py`
+ALU ops 4/5/6 - `FZ if r==0` + paritas (P/V), az AND H-flagjevel.
+
+**Gyoker 3 - APP-hiba (a "grafikus karakter / kerdojel" boot-tunet):**
+`recall_print()` EW-tipus-vedelem nelkul say()-t hivott garbage/ures
+allapotnal (wild pointer), es a `state_default()` nem toltotte az
+uname-et (b[4..11]) szokozzel. Javitva mindketto (app16.c).
+
+**Szim-igazolas (GLM_v066G_RT16_TOPICS.t81, javitott romsim, build4 =
+12778 B, int-temporariusok a charset-loopban):**
+- boot tiszta: `tinyllm v0.6.6` -> `udv! /help` (garbage nelkul),
+- `rt_model_load` visszateres = **0**, a modell betolt (blob @0x72BA),
+- **115 emit-hivas, 3 generalt valasz** (SEQ: HI / HOW ARE YOU TODAY
+  MY FRIEND / TELL ME ABOUT STARS), minden valasz utan visszatert a
+  `you>` promptba - nincs feher kep, nincs fagyas, a gep a ROM SLOW
+  varo-ciklusaban iddogal,
+- a kasszettan a modell-blob az uj motorhoz atpozicionalva (0x7246 ->
+  0x72BA); a v066build.py assert-je 12778 B-t elfogad, V066G verzioszoveg.
+
+**Maradt:** a valosi gepi teszt; a recall "emlek:"-utvonal szimbeli
+tesztelese ervenyes allapottal; a models16_v05 fejecek vegleges
+rendbe hozasa (pack.py ujrafutas) dokentalva.
