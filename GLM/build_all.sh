@@ -55,3 +55,9 @@ echo "OK: minden lépés hibátlanul lefutott."
 echo "== 10/10 v066G kazetta (charset-0x0D/0x0A fix + recall/state fix - a szim VALASZOL) =="
 python3 tools/v066build.py build16/rtchat16_v066g.bin build16/boot16_v064.bin zx81/16k GLM_v066G_RT16_TOPICS.t81
 python3 tools/t81verify.py zx81/16k/GLM_v066G_RT16_TOPICS.t81
+
+echo "== 13/13 v066H kazetta (a D-FILE-tulcsordulas GYOKERE javitva: ROW_OFF tabla + asm kijelzo-or minden blokkhataron + CALL $7A40 boot) =="
+python3 tools/v066build.py build16/rtchat16_v066h.bin build16/boot16_v066h.bin zx81/16k GLM_v066H_RT16_TOPICS.t81
+python3 tools/t81verify.py zx81/16k/GLM_v066H_RT16_TOPICS.t81
+
+echo "OK: minden lépés hibátlanul lefutott."

@@ -148,3 +148,20 @@ javaslatait rendeli a mostani kódhoz. Minden sor: hol van a megoldás,
   nincs feher kep, nincs fagyas.
 - **Kovetkezo: valosi gepi teszt** (power-cycle, Load "" RUN, barmely
   billentyu a PAUSE 0 kapun); ha jo -> fazis-3 (RAMTOP + LD SP).
+
+## v066H allapot (friss)
+
+- A "felbevagott inverz K" / D-FILE-tulcsordulas GYOKERE javitva
+  (4 hiba, mind szimmel igazolva, l. FEJLESZTESI-NAPLO v066H):
+  (1) hal_display_repair() - a ROM barmilyen kepernyo-atformalasa utan
+  visszaallitja a fix 24x33 D-FILE szerzodest (terminatorok, ures alsó
+  kepernyo, VARS/E_LINE/CH_ADD/DF_CC/DF_SZ) - hivas boot-belepeskor,
+  boot-atadas ELott es app-belepeskor; (2) a repair asm off-by-2 (-66
+  helyett -68), elonepesen a 22-23. sort es a VARS-jelet torolta;
+  (3) az emit() ring_pos wrap-hibaja (a ring atbujt a konzolsorokba);
+  (4) a hal_scratch_put/get/char long-div regiszter-clobberje (0x00
+  irdott a cellaba = a konzol szovege tunt).
+- Uj kasszeta: zx81/16k/GLM_v066H_RT16_TOPICS.t81 (16 blokk, verify OK).
+- Szim: boot tiszta, modell betolt, "hi"-ra valasz, ZERO kepernyo-romlas,
+  stabil sysvarok, tiszta SP. Epites: bash build_all.sh (13 lepes zold).
+- Kovetkezo: valosi gepi teszt (power-cycle + teljes lanc).

@@ -218,16 +218,24 @@ void main(void)
 {
     int i, m;
 
+    /* v0.6.6H FIX: whatever the shell or the ROM LOAD did to the
+     * display chain on the way here, put the 24x33 D-FILE contract
+     * back BEFORE anything prints (the cut inverse-K guard) */
+    hal_display_repair();
+
     /* v0.5.5: the display is guaranteed by the image header (CDFLAG
      * $403B = 0x40 in the builder's sysvars - see t81build16.py): the
      * ROM's tape LOAD copies the whole sysvar block, so the machine
      * stays SLOW after every load. The LD IY,$4000 + CALL $0F2B
      * re-assert below is kept as belt-and-braces for quickload entries
      * (SLOW needs IY=$4000: it does SET 6,(IY+$3B)). */
+    /* v0.6.6H FIX: a "ld ix,$4000" helyett a bevalt blob-install: a ROM
+     * NMI-je JP (IX)-vel fut, IX nelkul a sysvar-bajtokba ugrik (ez volt
+     * a valodi-gepi fagy oka a 2.5-ossel ujraforditott bootokban). A
+     * CALL $7A40 pontosan azt teszi, amit a bevalt boot16_v064.bin:
+     * IY=$4000, SLOW, es IX=$7AC9 (a kepe epitett kijelzo-blob). */
 #asm
-    ; -IXIY swap: assembles as LD IY,4000h = the ROM sysvar base
-    ld ix, $4000
-    call $0F2B           ; SLOW: enable the continuous NMI display
+    call $7A40           ; ALTINT_ON: IY=$4000, SLOW, IX=$7AC9
 #endasm
 
     logo_draw();
@@ -284,6 +292,14 @@ void main(void)
     /* v0.6.1: the binary patch inserts an ENTER gate here - the
      * message stays readable while the user winds the tape; the
      * gate stub (zone $426E) spins on hal_getchar until CR */
+
+    /* v0.6.6H FIX (the preventive one): blank the ROM lower screen and
+     * re-pin VARS/E_LINE/CH_ADD/DF_CC BEFORE the hand-over. The BASIC
+     * LOAD "RTBASE16" prints its name on the lower screen; with it
+     * blank and the cursor parked there can be NO wrap, NO ROM scroll,
+ * NO display-file reshape -> the packed profile in rows 0-2 and the
+     * whole 24x33 contract survive the block swap untouched. */
+    hal_display_repair();
 
     /* leave the D-file rows 0-2 packed; the base block reads them */
     return 1;      /* BASIC runs: 2 IF USR 16514 = 1 THEN LOAD "RT-BASE16" */

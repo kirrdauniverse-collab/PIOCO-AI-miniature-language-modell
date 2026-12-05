@@ -690,3 +690,70 @@ uname-et (b[4..11]) szokozzel. Javitva mindketto (app16.c).
 **Maradt:** a valosi gepi teszt; a recall "emlek:"-utvonal szimbeli
 tesztelese ervenyes allapottal; a models16_v05 fejecek vegleges
 rendbe hozasa (pack.py ujrafutas) dokentalva.
+
+## v066H: a D-FILE-tulcsordulas ("félbevágott inverz K") GYÖKERE javítva - 4 hiba, szimmel igazolva
+
+**A felhasználó tünete:** a képernyő jobb alsó sarkában félbevágott,
+inverz betű; görgetés után hibás adat a D_FILE-ban; ilyen állapotban a
+ZX81 bármelyik pillanatban kiakad (a ROM a kijelző-láncot olvassa).
+
+**1. gyökér - a D-FILE LÁNC vs. a rögzített 24x33 szerződés.** A ZX81
+display fájlja változó hosszú sorok LÁNCA; a ROM (START $0401, CLS $0A2A,
+a LOAD-név kiírás okozta alsó-képernyő scroll) bármikor átformálhatja. A
+HAL, az építő és a csomagolt profil a FIX 24x33 (32 cella + 0x76
+terminátor, 793 bájt, VARS közvetlenül utána) szerződést feltételezi.
+Új rutin: `hal_display_repair()` (`zx81/hal_zx81.c`, teljesen inline
+assembly-ben, mert a 2.5-ös sccz80 -O3 a C-változat pointer-aritmetikáját
+elrontotta: row*33 KETSZER adódott hozzá): minden 24 sor terminátora
+vissza, a ROM alsó képernyője (22-23. sor) üresítve + kurzora
+parkettdva (üres alsó képernyő nem tud wrapolni/scrollolni!),
+VARS=$80-jel + VARS/E_LINE/CH_ADD/DF_CC/DF_SZ újraékelve. Hívási pontok:
+boot-belépés, boot-átadás LOAD "RTBASE16" ELŐTT (megelőző), app-belépés.
+A 0-7. sorok tartalma (profil + ring) megőrzve.
+
+**2. gyökér - off-by-2 a repair asm-ben (élő gépállapotban leleplezve).**
+A 24 terminátor utáni HL = vend+2 (CH_ADD), így a `ld de,-66` a 22. sor
+eleje helyett 2-vel arréb ért: a 66 bájtos törlés a VARS-jelig nyúlt,
+kitörölte a 22-23. sor terminátorait ÉS a $80 jelet is. Élő gépállapotban
+szimulált rongálás + repair-hívás tette láthatóvá (DF_CC=0x7DD9 vs
+0x7DD7, VARS-jel=00). Fix: `ld de,-68`. Ugyanez javította a normál boot
+utáni 22-23. sor-anomáliát is.
+
+**3. gyökér - a ring-buffer átbújik a konzolba (a "scroll utáni hibás
+D_FILE" tünet egyik gyökere).** Az `emit()` '\n' padding-ciklusa
+`ring_pos++`-t csinált `% RING_CELLS` NÉLKÜL: pár sor után
+`i = RING_BASE + ring_pos` > 255, az `i/32` már 8, 9, 10... sort adott -
+a ring a konzolsorokba írt. Fix: wrap a padding-ciklusban is
+(`zx81/app16.c`).
+
+**4. gyökér - regiszter-clobber a long osztásban (a szöveg-törlés
+mechanizmusa).** A `hal_scratch_put/get/char` `(int)(i/32))[i%32]`
+formája long osztás/modulo library-hívásokat generál
+(l_divu_32_32x16, l_long_mod); a 2.5-ös sccz80 -O3 ezek alatt elviszi a
+`v` / az eredmény regiszterét -> 0x00 (esetleg 0x20) íródik a cellába:
+a konzol szövere TUNT, a profilba '@' került. A szim frame-felbontású
+D-FILE-figyelője mutatta meg (sorok nullázódása sorban 8->12, PC a
+math/div könyvtárban). Fix: int-re vett shift/mask (nincs hívás) +
+határ-védelem (i>255 -> return).
+
+**Szim-igazolás (GLM_v066H_RT16_TOPICS.t81, motor 13012 B, boot 5140 B,
+modell @0x73A4):**
+- élő repair-teszt: 2 frame után ZÖLD, mesterséges rongálás (terminátor-
+  csúsztatás + szemét + DF_CC/VARS-jel) után a repair MINDENT visszaállít
+  (24/24 terminátor, VARS-jel=$80, DF_CC=0x7DD7, DF_SZ=2) - ZÖLD,
+- boot: `tinyllm v0.6.6` -> `udv! /help` -> `you> ` (garbage nélkül),
+- `rt_model_load` betölt (a charset-0x0D/0x0A egyenértékűséggel),
+- "hi" bemenetre VALASZT generál (emit-hívások, 32 bites mul/div loopokkal
+  - a generálás ténylegesen lefut), nincs crash, nincs wild PC,
+- D-FILE-figyelő: a javítás ELŐTT sorban törölt sort 8->12 (2.9M-6.0M
+  T-állapot közt), a javítás UTÁN ZÉRÓ indokolatlan törlés 8M T-állapoton át,
+- végső gépállapot: D=0x7B00, V=0x7E19, DF_CC=0x7DD7, DF_SZ=2, tiszta SP,
+  a gép a váró-ciklusban iddogál.
+
+**Kasszetta:** GLM_v066H_RT16_TOPICS.t81 (16 blokk, verify OK, modell
+@0x73A4). build_all.sh 13/13 lépés. v066build.py assert-ek: 13012 B
+motor, 5140 B boot elfogadva.
+
+**Maradt a valódi gépre:** a teljes kazetta-lánc (shell -> boot ->
+RTBASE16) és a /topic blokk-átmenet kézi tesztje; a page_show (a ring
+oldal a konzol 8-12. soraira újrarajzolva) viselkedés megerősítése.

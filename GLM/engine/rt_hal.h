@@ -58,4 +58,10 @@ void  hal_scratch_put(long i, rt_u8 v);
 /* Fatal error: print message and stop. */
 void hal_panic(const char *msg);
 
+/* v0.6.6H (ZX81): restore the fixed 24x33 D-FILE contract - row
+ * terminators, blanked ROM lower screen (no wrap -> no scroll),
+ * VARS/E_LINE/CH_ADD/DF_CC/DF_SZ re-pinned. Call at every block
+ * boundary (boot entry/exit, app entry). See hal_zx81.c. */
+void hal_display_repair(void);
+
 #endif /* RT_HAL_H */

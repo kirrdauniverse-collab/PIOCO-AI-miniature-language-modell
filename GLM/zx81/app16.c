@@ -505,7 +505,13 @@ static void emit(char c, void *user)
         if (c == '\n') {
             while (ring_col < 32) {
                 hal_scratch_put(RING_BASE + ring_pos, ' ');
-                ring_pos++;
+                /* v0.6.6H FIX: a ring_pos ITT is wrapolni kell! Nelkule a
+                 * par '
+' utan ring_pos > RING_CELLS, es az i = RING_BASE
+                 * + ring_pos mar a konzolsorokba (8+) ir - a ring
+                 * szetirta a kepernyot (a "scroll utan hibas D_FILE"
+                 * tunte egyik gyokere). */
+                ring_pos = (ring_pos + 1) % RING_CELLS;
                 ring_col++;
             }
             ring_col = 0;
@@ -656,6 +662,12 @@ int main(void)
 #asm
     call $7A40           ; ALTINT_ON: IY=$4000, SLOW, IX=$7AC9
 #endasm
+
+    /* v0.6.6H FIX: the tape LOAD just ran - whatever the ROM did to
+     * the display chain while printing the block name on the lower
+     * screen, restore the 24x33 D-FILE contract BEFORE anything reads
+     * the packed rows or prints (the cut inverse-K guard, part 2). */
+    hal_display_repair();
 
     rt_charset_init();
 

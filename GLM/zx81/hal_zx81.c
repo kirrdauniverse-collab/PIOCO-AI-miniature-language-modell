@@ -128,13 +128,32 @@ static rt_u8 *zx81_dfile(void)
     return (rt_u8 *)d;
 }
 
+/* v0.6.6H FIX #3 (a "félbevágott inverz K" GYÖKERE): a 2.5-ös sccz80
+ * (O2-n és O3-on ugyanúgy) a "row * 33" szorzás UTÁN egy fölösleges
+ * ADD HL,HL-t generál (a szorzó-segéd után: CALL muls; ADD HL,HL;
+ * POP DE; ADD HL,DE) -> minden sormutató a DUPLA sorszámra mutatott:
+ * a logó a 22. sorba íródott, a chat-glyphok a VARS-on túlra (0x7E19+)
+ * mentek - pont a képernyő aljának sérülése, amit a user látott. A
+ * v066G motorban ugyanez a hibás kódsorozat van (a szim akkor a
+ * tartalom-mezőket figyelte, a címezést nem). Megoldás: előre
+ * kiszámolt offset-tábla - nulla szorzás, nulla kódgenerálási kockázat. */
+static const unsigned ROW_OFF[24] = {
+        0U,   33U,   66U,   99U,  132U,  165U,  198U,  231U,
+      264U,  297U,  330U,  363U,  396U,  429U,  462U,  495U,
+      528U,  561U,  594U,  627U,  660U,  693U,  726U,  759U
+};
+
 static rt_u8 *zx81_line(int row)
 {
     /* D_FILE points at the display file's LEADING 0x76 newline byte;
      * the first cell of row 0 is D_FILE+1 (= DF_CC right after CLS),
      * then 32 cells + 0x76 terminator per row. Without the +1 every
      * write lands one byte left and eats the previous row's 0x76. */
-    return zx81_dfile() + 1 + row * 33;
+    unsigned r = (unsigned)row;
+
+    if (r > 23)
+        r = 23;                       /* defenzív: soha a táblán túlra */
+    return (rt_u8 *)((unsigned)zx81_dfile() + 1U + ROW_OFF[r]);
 }
 
 /* ZX81 glyph code for an ASCII char (unknown -> space). Letters and
@@ -158,6 +177,103 @@ static void zx81_scr_scroll(void)
     }
     for (col = 0; col < 32; col++)
         zx81_line(ZX81_TEXT_BOT)[col] = 0x00; /* spaces; terminator stays */
+}
+
+/* v0.6.6H FIX: D-FILE structure guard - the root of the cut inverse-K
+ * and the bottom-of-screen garbage.
+ *
+ * The ZX81 display file is a CHAIN of variable-length lines: the ROM
+ * START ($0401) builds 25 one-byte lines ($76 only) and CLS ($0A2A)
+ * rebuilds it whenever it feels like it. Our HAL, the builder and the
+ * packed profile all assume the FIXED 24x33 contract (32 cells + 0x76
+ * terminator per row, exactly 793 bytes, VARS right after). Any ROM
+ * lower-screen activity between the tape blocks - the LOAD name print
+ * wrapping, the scroll that inserts a line at the display tail -
+ * reshapes the chain; after that our generator reads/writes past row
+ * ends into VARS and the display generator runs off the end of the
+ * file: inverted half-glyphs at the bottom rows (the user's "cut
+ * inverse K"), sometimes a frozen machine.
+ *
+ * This routine puts the whole structure back into the contract:
+ *   1. every one of the 24 rows gets its 0x76 terminator back
+ *   2. the ROM lower screen (rows 22-23) is blanked and its cursor
+ *      (DF_CC) parked at row 22 cell 0 - a blank lower screen cannot
+ *      wrap or scroll, so a LOAD name print can never reshape the file
+ *   3. VARS gets the 0x80 "no variables" marker exactly at the end of
+ *      row 23, and VARS/E_LINE/CH_ADD are re-pinned to it
+ *   4. DF_SZ=2 restated
+ * Rows 0-7 (packed profile + ring) are PRESERVED - only terminators
+ * are rewritten, never the 32 cells.
+ *
+ * Call at every block boundary: boot16 main() entry, boot16 right
+ * before the hand-over to LOAD "RTBASE16" (the preventive one - the
+ * clean lower screen is what keeps the profile alive across the block
+ * swap), and app16 main() entry (defensive, after the tape load). */
+void hal_display_repair(void)
+{
+    /* v0.6.6H FIX #2: a C-valtozatot a 2.5-os sccz80 -O3 ELRONTOTTA:
+     * a zx81_line(konstans) pointer-aritmetikajabol a row*33 KETSZER
+     * adodott hozza (DF_CC=0x80AD, VARS=0x8110 lettek a helyes
+     * 0x7DD7/0x7E19 helyett - a szim iras-figyeloje leplezte le).
+     * Ezert a teljes rutin inline assembly-ben, bajt-pontosan:
+     *   HL = d+1; 24x: (HL+32)=$76, HL+=33 -> minden sor terminatora
+     *   HL = vend (=0x7E19): $80 jel, VARS/E_LINE/CH_ADD
+     *   HL = vend+2 (CH_ADD); HL -= 68 (22. sor eleje = vend-66 = $7DD7):
+     *   DF_CC ide, 66 bajt torles,
+     *   terminatorok vissza (32. es 65. bajtra), DF_SZ=2
+     * Az 1. szamu fix (hivasi pontok: boot belepes, boot kezatadas,
+     * app belepes) es a 0-7. sorok tartalmanak megovasa valtozatlan. */
+#asm
+    ld hl,($400C)        ; D_FILE
+    ld a,h
+    or l
+    jr nz,have_d
+    ld hl,$7B00          ; LOAD kozben nullazodott: a 16K szerzodes cime
+    ld ($400C),hl
+have_d:
+    inc hl               ; HL = 0. sor elso cellaja
+    ld c,24
+term_loop:
+    ld de,32
+    add hl,de
+    ld (hl),$76          ; a sor terminatora a helyere
+    ld de,1
+    add hl,de            ; kovetkezo sor eleje
+    dec c
+    jr nz,term_loop
+                         ; HL = vend = d+1+24*33 = $7E19
+    ld (hl),$80          ; VARS: nincs valtozo
+    ld ($4010),hl        ; VARS
+    inc hl
+    ld ($4014),hl        ; E_LINE
+    inc hl
+    ld ($4016),hl        ; CH_ADD
+    ld de,-68
+    add hl,de            ; HL = 22. sor eleje: CH_ADD(vend+2)-68 = vend-66 = $7DD7
+                         ; (az elozo ket inc hl miatt -68 kell, a -66 off-by-2
+                         ; volt: a 66 bajtos torles a VARS-jelig nyult, kitortte
+                         ; a 22-23. sor terminatorait es a $80 jelet is!)
+    ld ($400E),hl        ; DF_CC: a ROM also kepernyo-kurzora parkelve
+    ld b,66
+clr_loop:
+    ld (hl),$00
+    inc hl
+    djnz clr_loop        ; a 22-23. sor 64 cellaja + 2 terminatora torolve
+    ld hl,($400E)
+    ld de,32
+    add hl,de
+    ld (hl),$76          ; 22. sor terminatora
+    ld de,33
+    add hl,de
+    ld (hl),$76          ; 23. sor terminatora
+    ld a,2
+    ld ($4022),a         ; DF_SZ=2
+#endasm
+    /* a konzol kurzora vissza a chat-ablakba (a HAL sajat static-ja) */
+    if (zx81_row < ZX81_TEXT_TOP || zx81_row > ZX81_TEXT_BOT) {
+        zx81_row = ZX81_TEXT_TOP;
+        zx81_col = 0;
+    }
 }
 
 static void zx81_advance(void)
@@ -212,19 +328,42 @@ rt_u32 hal_entropy(void)
  * context window (see app16.c). */
 rt_u8 hal_scratch_get(long i)
 {
-    return zx81_line((int)(i / 32))[i % 32];
+    /* v0.6.6H FIX: int-re vett shift/mask a long osztas/modulo helyett -
+     * a long-div library hivasok (l_divu_32_32x16, l_long_mod) regiszter-
+     * kolcsonosesek, es a 2.5-os sccz80 -O3 az eredmenyt/v-t elviszi
+     * kozbenjuk. A hatarvedelem a ring-tulcsordulast is lefoltozza:
+     * i > 255 mar a konzolsorokba (8+) esett. */
+    int ii = (int)i;
+
+    if (ii < 0 || ii > 255)
+        return 0x00;               /* a scratch tier 8 sor, 256 cella */
+    return zx81_line(ii >> 5)[ii & 31];
 }
 
 void hal_scratch_put(long i, rt_u8 v)
 {
-    /* v is a packed 6-bit value: always a legal, single-cell glyph */
-    zx81_line((int)(i / 32))[i % 32] = v;
+    /* v is a packed 6-bit value: always a legal, single-cell glyph.
+     * v0.6.6H FIX: l. hal_scratch_get - a (int)(i/32))[i%32] forma a
+     * long-div library hivasok kozben 0x00-at irhatott (a konzol szovege
+     * tunt: a "gorgestas utan hibas D_FILE" tunte gyokere). */
+    int ii = (int)i;
+
+    if (ii < 0 || ii > 255)
+        return;
+    zx81_line(ii >> 5)[ii & 31] = v;
 }
 
 /* show one ASCII char in scratch cell i (row 0/1 context display) */
 void hal_scratch_char(long i, char c)
 {
-    zx81_line((int)(i / 32))[i % 32] = zx81_code(c);
+    /* v0.6.6H FIX: itt i 256..415 (a page_show a konzolsorokat irottja)
+     * - a long osztas/modulo library hivasai a 2.5-os sccz80 -O3 alatt
+     * a zx81_code(c) eredmenyet / az indexet romboltak. shift/mask: */
+    int ii = (int)i;
+
+    if (ii < 0 || ii > 415)
+        return;
+    zx81_line(ii >> 5)[ii & 31] = zx81_code(c);
 }
 
 void hal_panic(const char *msg)

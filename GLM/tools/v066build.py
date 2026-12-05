@@ -161,16 +161,16 @@ def main():
     # v066F engine: 12662 (v066D crt0 + feltetel nelkuli SLOW belépés + AF'
     # mentés/visszatöltés a save81/restore81-ben - a bevalt v0.6.4-es
     # crt0-forma pontos mása, a 2.5-ös zcc IF-gardjainak kikerülésével)
-    assert len(code) in (13206, 12648, 12662, 12778), f"engine is {len(code)} B, want 13206/12648/12662/12778 (12778 = v066G: charset 0x0D/0x0A egyenertekuseg int-tempokkal + recall/state fix)"
-    assert mode_b or len(boot) in (5137, 5521, 5897), \
-        f"boot is {len(boot)} B, want 5137/5521/5897"
+    assert len(code) in (13206, 12648, 12662, 12778, 13110, 12899, 12974, 13012), f"engine is {len(code)} B, want ... (13012 = v066H + ring-wrap + scratch shift/mask fix)"
+    assert mode_b or len(boot) in (5137, 5521, 5897, 5313, 5098, 5173, 5140), \
+        f"boot is {len(boot)} B, want ... (5140 = v066H boot a scratch/ring fixxel)"
     if mode_e:
         assert len(boot) == 5137, "v066E needs the proven v0.6.4 boot (5137 B)"
     os.makedirs(out_dir, exist_ok=True)
 
     # the shell block (FULL, first on tape)
-    vers = {"v066b": "V066B", "v066c": "V066C", "v066d": "V066D", "v066e": "V066E", "v066f": "V066F", "v066g": "V066G"}
-    mode_ver = next((t for t in ("v066g", "v066f", "v066e", "v066d", "v066c", "v066b")
+    vers = {"v066b": "V066B", "v066c": "V066C", "v066d": "V066D", "v066e": "V066E", "v066f": "V066F", "v066g": "V066G", "v066h": "V066H"}
+    mode_ver = next((t for t in ("v066h", "v066g", "v066f", "v066e", "v066d", "v066c", "v066b")
                      if t in tape_name.lower()), None)
     if mode_e:
         prog = build_loader_lines_b(vers[mode_ver], load_name="RTBOOT1M")
