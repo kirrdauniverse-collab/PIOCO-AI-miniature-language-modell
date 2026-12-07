@@ -9,12 +9,14 @@ LEPSZ-PLAFON: a teljes 72-token valasz ~19.7 millio Z80 lepes a 32x32-es
 szorzassal (l_small_mul) - az 5M-os plafon TUL ALACSONY volt (a regi
 zold futas magasabb plafonnal futott); most 60M.
 """
-import sys
-sys.path.insert(0, "/workspace/GLM/eszkozok")
+import os, sys
+_HERELF = os.path.dirname(os.path.abspath(__file__))
+_ROOT = os.path.dirname(_HERELF)          # .../GLM
+sys.path.insert(0, os.path.join(_ROOT, "eszkozok"))
 from romsim import Z80
 
-TAPE = "/workspace/GLM/zx81/16k/GLM_v065_4_RT16_TOPICS.t81"
-CODE = "/workspace/GLM/build16/rtchat16_v066d.bin"  # v066D motor, REGI crt0 (org 0x4082=16514)
+TAPE = os.path.join(_ROOT, "zx81", "16k", "GLM_v065_4_RT16_TOPICS.t81")
+CODE = os.path.join(_ROOT, "build16", "rtchat16_v066d.bin")  # v066D motor, REGI crt0 (org 0x4082=16514)
 
 MODEL, CHAT, GEN = 0x69DC, 0x6A04, 0x6314
 VOCAB, CTX, EMB, H1, H2, TEMP_SH = 48, 8, 8, 4, 0, 2

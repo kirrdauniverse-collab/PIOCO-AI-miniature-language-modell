@@ -757,3 +757,67 @@ motor, 5140 B boot elfogadva.
 **Maradt a valódi gépre:** a teljes kazetta-lánc (shell -> boot ->
 RTBASE16) és a /topic blokk-átmenet kézi tesztje; a page_show (a ring
 oldal a konzol 8-12. soraira újrarajzolva) viselkedés megerősítése.
+## v066I - A FEHER KEPERNYO + HALOTT-N GYOKERE (ket hiba, szimban bizonyitva)
+
+**A valosi gepi tunet:** "megjelenik a fokep (Ujra itt vagyok...), majd feher
+lesz minden, gombnyomasra egy pillanatra bevillan a kep; az N betu (a kell-e
+segitseg kerdes) nem csinal semmit." Ez a klasszikus ZX81 FAST-mod csapda
+($0207 NO-SLOW aga: RES 6,(CDFLAG) = feher kepernyo, kulcsra villano fagyott
+kep) - es mogotte meg egy masodik, fuggetlen hiba: a betuk eldobasa.
+
+**1. gyoker - A'-szinkron-eheztetes (feher kepernyo):** a 2.5-os z88dk clib
+getk()-ja MINDEN hivasnal meghivja a crt0 restore81-et, ami A'-be (a ZX81
+NMI kijelzo-szinkronszamlaloja, $0066: EX AF,AF'; INC A; a tanc csak
+A'=$FF->$00 atfordulaskor fut) visszairja az USR-belepesi erteket (a1save).
+A kapu-ciklus (hal_getchar szoros hurok) iteracioja ~1000-1500 T-allapot =
+~5-7 NMI (LINE_T=208T), igy A' sosem eri el a $FF-et -> a $0066-os tanc sosem
+fut -> nincs kepgeneralas -> FEHER KEPERNYO. A $0207-es SLOW/FAST sync (a
+crt0 CALL $F2B-je) kozben OUT(FD),regi-A'-t ir: bit7-tol fuggoen NO-SLOW
+(REs 6 = FAST) aga fut - a t81build16.py kommentje mar dokumentalta ezt a
+tunetet ("blank screen, one flash per keypress"). A bevalt v064 getchar
+portos ASM volt, sosem nyult A'-hoz.
+
+**2. gyoker - ASCII dupla-mapping (a halott N):** a clib getk a zx81toasc-cal
+ASCII-t ad vissza (a ZX81-kod 0x32 eseten pl. ASCII 'n' = 0x6E), a mi
+zx81_ascii()-unk viszont NYERS ZX81-kodot var (k>63 -> -1) -> minden
+betubillentyu eldobva, az N is. A szim-harness stubja nyers kodokat adott,
+ezert ez a simben sosem latszott.
+
+**A fix (hal_zx81.c):** uj getk_raw() inline-ASM: a clib getk ROM-hivasait
+ismetli ($02BB KEY-SCAN + $07BD DECODE, B=H/C=L/D=C+1 konvencio) restore81
+ES zx81toasc NELKUL, es a NYERS ZX81-kodot adja vissza (ld l,(hl) a DECODE
+tablacimenek bajtjarol - ugyanaz a bajt, amit a zx81toasc is olvas). A
+konvencio a ROM SAJAT input-olvasoja ($0FA1: CD BB 02 44 4D 51 14 C4 BD 07)
+bajt-azonos masa, tehat valodi-gep-bizonyitott. A clib getk/zx81toasc
+kiesett a linkbol: motor 13012 -> 12859 B, boot 5140 -> 4987 B.
+
+**Szim-igazolas (NMI-harness, /tmp/dfwork/bootnmi3.py):**
+- v066H (BUG): tancok osszesen 8, a kapu-ciklusban MEGFAGYNAK, A' pinned
+  $C0-$C5 kozott, a DATUM: EV? sosem jelenik meg - pontosan a user tunete,
+- v066I (FIX): tancok folyamatosan futnak (45 frame alatt 41), A' szabadon
+  wrapol ($83,$B7,$EC,$21,$55,$8A,$BE,$F3), a kep MARAD (logo 11-15. sor,
+  RETRO-TINYLLM 16K V0.6.6, banner, UJRA ITT VAGYOK / UTMUTATO KELL? (I/N)),
+  es a (7,3) pozicion lenyomott N-t a kapu MEGESZI: megjelenik a DATUM: EV?
+  a 20. sorban.
+- A DECODE-tabla + zx81_ascii lanc kulon igazolva: nyers 0x33 -> 'n'.
+
+**romsim ket hibaja javitva (eszkozok/romsim.py, op_ed):**
+(1) az ED-blokk IN/OUT megkulonboztetese hibas volt: a regi kod bit3-mal
+kulonboztetett, de az ED-prefixed blokkban a valo kulcs a low-3 bit
+(IN r,(C) = 0x40+r*8, mod 8 = 0; OUT r,(C) = 0x41+r*8, mod 8 = 1) - igy az
+ED 78 = IN A,(C) (pontosan amit a KEY-SCAN hasznal!) OUT-kent kezelese
+tortent, a port soha nem olvasott = a regota dokumentalt
+"billentyumatrix-press() romsim-hianyossag" gyokere;
+(2) az IN r,(C) a teljes F-et felulirta, letorolve a CY zaszlot (a valodi
+Z80-on az IN nem erinti a CY-t) - a KEY-SCAN RLC B ciklusvalasztasa emiatt
+1-2 sor utan kilepett.
+A javitas utan a sim press()-e eloszor mukodott vegig a valodi ROM
+keyboard utjan (KEY-SCAN -> DECODE -> nyers kod).
+
+**Kasszetta:** GLM_v066I_RT16_TOPICS.t81 (16 blokk, 243868 B, verify OK,
+modell @0x730B). build_all.sh 14/14 lepes. v066build.py assert-ek: 12859 B
+motor, 4987 B boot + v066I mod.
+
+**Maradt a valodi gepre:** teljes lanc (power-cycle + kazetta + N-visszaszamlalas);
+a kepnek MARADNIA kell a kapu-ciklusban, es az N-re folytatnod kell a
+Datum: ev? kerdessel.

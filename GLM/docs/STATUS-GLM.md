@@ -165,3 +165,25 @@ javaslatait rendeli a mostani kódhoz. Minden sor: hol van a megoldás,
 - Szim: boot tiszta, modell betolt, "hi"-ra valasz, ZERO kepernyo-romlas,
   stabil sysvarok, tiszta SP. Epites: bash build_all.sh (13 lepes zold).
 - Kovetkezo: valosi gepi teszt (power-cycle + teljes lanc).
+
+## v066I allapot (friss)
+
+- A "feher kepernyo + gombra villano kep + halott N" GYOKERE javitva
+  (ket fuggetlen hiba, mind szimmel igazolva, l. FEJLESZTESI-NAPLO v066I):
+  (1) A'-szinkron-eheztetes: a 2.5-os clib getk minden hivasnal meghivja a
+  crt0 restore81-et, ami A'-t (NMI szinkronszamlalo) visszapinnli az
+  USR-belepesi ertekre -> a $0066-os tanc sosem fut -> feher kepernyo
+  (a $0207 NO-SLOW aga FAST-ba kapcsolt);
+  (2) ASCII dupla-mapping: a clib getk ASCII-t ad, a zx81_ascii nyers
+  ZX81-kodot var -> minden betu -1, eldobva.
+- Fix: getk_raw() inline-ASM a hal_zx81.c-ben - a ROM SAJAT input-olvaso
+  konvencioja ($0FA1: $02BB KEY-SCAN + $07BD DECODE, B=H/C/L/D=C+1)
+  restore81 es zx81toasc NELKUL, nyers kod visszateressel. A clib getk
+  kiesett a linkbol: motor 12859 B, boot 4987 B.
+- romsim ket hibaja javitva (op_ed): ED 78 = IN A,(C) OUT-kent kezelese
+  (a "press() romsim-hianyossag" gyokere) + IN a CY zaszlo letorlese.
+- Szim: BUG (v066H) tancok 8-nal fagynak, A' pinned, N sosem dolgozodik fel;
+  FIX (v066I) tancok folyamatosak, kep marad, N -> "DATUM: EV?" megjelenik.
+- Uj kasszetta: zx81/16k/GLM_v066I_RT16_TOPICS.t81 (16 blokk, verify OK).
+- Kovetkezo: valosi gepi teszt (power-cycle + teljes lanc, az N billentyu
+  tesztelese a kapu-kerdesnel).

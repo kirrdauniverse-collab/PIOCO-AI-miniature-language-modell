@@ -60,4 +60,8 @@ echo "== 13/13 v066H kazetta (a D-FILE-tulcsordulas GYOKERE javitva: ROW_OFF tab
 python3 tools/v066build.py build16/rtchat16_v066h.bin build16/boot16_v066h.bin zx81/16k GLM_v066H_RT16_TOPICS.t81
 python3 tools/t81verify.py zx81/16k/GLM_v066H_RT16_TOPICS.t81
 
+echo "== 14/14 v066I kazetta (a feher-kepernyo + halott-N GYOKERE javitva: getk_raw a clib getk helyett - restore81 A'-pinning es ASCII dupla-mapping nelkul) =="
+python3 tools/v066build.py build16/rtchat16_v066i.bin build16/boot16_v066i.bin zx81/16k GLM_v066I_RT16_TOPICS.t81
+python3 tools/t81verify.py zx81/16k/GLM_v066I_RT16_TOPICS.t81
+
 echo "OK: minden lépés hibátlanul lefutott."

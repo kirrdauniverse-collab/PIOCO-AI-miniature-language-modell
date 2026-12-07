@@ -420,11 +420,23 @@ class Z80:
     def op_ed(self):
         sub = self.fetch()
         pc0 = (self.PC - 2) & 0xFFFF
-        if 0x40 <= sub <= 0x78 and (sub & 7) != 6 and (sub & 0xC7) in (0x40, 0x48, 0x50, 0x58, 0x60, 0x68, 0x70, 0x78):
-            if sub & 0x08 == 0:                      # IN r,(C)
+        # v066I-JAVITAS: a regi feltetel a bit3-mal kulonboztette meg az IN/OUT
+        # parost, de az ED-blokkban a valo megkulonbozteto a low-3 bit:
+        # IN r,(C) = 0x40+r*8 (mod 8 = 0), OUT r,(C) = 0x41+r*8 (mod 8 = 1).
+        # Az ED 78 = IN A,(C) bit3-ja 1, tehat a regi kod OUT-kent kezezte ->
+        # a port soha nem olvasott -> a KEY-SCAN ($02BB) minden sort uresnek
+        # latott -> a sim press()-e sosem jutott el a ROM-hoz (a regota
+        # dokumentalt "billentyumatrix-press romsim-hianyossag" gyokere).
+        if 0x40 <= sub <= 0x7F and (sub & 7) in (0, 1):
+            if sub & 1 == 0:                         # IN r,(C)
                 v = (self.port_in(self.C, self.B) if self.port_in else 0xFF) & 0xFF
-                self.w8((sub >> 3) & 7, v)
-                self.F = (v & (FS | FZ | F5 | F3)) | (FPV if SPAR[v] else 0)
+                if (sub >> 3) & 7 != 6:              # IN (C): csak flag
+                    self.w8((sub >> 3) & 7, v)
+                # v066I-JAVITAS: a valodi Z80-on az IN r,(C) NEM erinti a CY-t;
+                # a regi kod a teljes F-et felulirta -> a KEY-SCAN ciklus-
+                # valasztasa (RLC B CY-ja) elveszett, 1-2 sor utan kilepett.
+                self.F = ((v & (FS | FZ | F5 | F3)) | (FPV if SPAR[v] else 0)
+                          | (self.F & FC))
             else:                                    # OUT (C),r
                 if self.port_out: self.port_out(self.C, self.B, self.r8((sub >> 3) & 7))
             self.t += 4

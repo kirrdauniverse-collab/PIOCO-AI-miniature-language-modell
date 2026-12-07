@@ -93,15 +93,48 @@ static int zx81_ascii(int k)
     return ZX81_TO_ASCII[k];
 }
 
+/* v066I: a 2.5-os clib getk()-ja minden hivasnal meghivja a crt0
+ * restore81-et, ami A'-be (a ZX81 NMI kijelzo-szinkronszamlaloja,
+ * $0066: EX AF,AF'; INC A; a tanc csak A'=$FF-kor fut) visszairja
+ * az USR-belepesi erteket. A szoros input-ciklusban az iteracionkenti
+ * ~5-7 NMI (LINE_T=208T) nem eleg, hogy A' elerje a $FF-et -> a tanc
+ * sosem fut -> FEHER KEPERNYO (es a $0207 NO-SLOW aga FAST-ba kapcsolt:
+ * "blank screen, one flash per keypress"). Raadasul a clib getk a
+ * zx81toasc-cal ASCII-t ad vissza, a zx81_ascii viszont nyers ZX81-kodot
+ * var (k>63 -> -1) -> minden betubillentyu eldobva, az N is. A bevalt
+ * v064 getchar portos ASM volt, sosem nyult A'-hoz. Ez a raw-olvaso a
+ * clib getk ROM-hivasait ismetli ($02BB KEY-SCAN + $07BD DECODE)
+ * restore81 es zx81toasc NELKUL, es a nyers ZX81-kodot adja vissza
+ * (HL = (HL) a decode tablafeliratorol). IY=$4000 garancialt (a $7A40
+ * blob allitja; a DECODE (IY+1)-et hasznalja). */
+static int getk_raw(void)
+{
+#asm
+    call   $02BB          ; KEY-SCAN: HL = matrix-maszk (display-semleges)
+    ld     b,h
+    ld     c,l
+    ld     d,c
+    inc    d
+    call   nz,$07BD       ; DECODE: siker -> HL a kod-bajtra mutat, C=1
+    jr     nc,nokey_raw
+    ld     l,(hl)         ; a nyers ZX81-kod
+    ld     h,0
+    ret
+nokey_raw:
+    ld     hl,0
+    ret
+#endasm
+}
+
 int hal_getchar(void)
 {
-    int k = getk();
+    int k = getk_raw();
     return k ? zx81_ascii(k) : -1;
 }
 
 int hal_kbhit(void)
 {
-    return getk() != 0;
+    return getk_raw() != 0;
 }
 
 /* --- text area rows 8-23; rows 0-7 belong to the scratch tier ---
